@@ -3,7 +3,7 @@ name: C/C++ CI
 on:
   push:
     branches:
-      - main
+      - master
   pull_request:
     branches:
       - master
@@ -12,15 +12,17 @@ jobs:
   build:
     runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-22.04, windows-latest, macos-latest]
 
     steps:
-      # Step 1: Checkout Code
       - name: Checkout Code
         uses: actions/checkout@v4
+        with:
+          submodules: recursive
 
-      # Step 2: Set Up Dependencies (Linux Only)
+      # raylib bundles GLFW; Linux only needs the X11/GL development headers.
       - name: Install Dependencies (Linux)
         if: runner.os == 'Linux'
         run: |
@@ -35,92 +37,14 @@ jobs:
             build-essential \
             cmake
 
-      # Step 3: Set Up Dependencies (Windows Only)
-      - name: Install vcpkg
-        if: runner.os == 'Windows'
-        run: |
-          git clone https://github.com/microsoft/vcpkg.git
-          ./vcpkg/bootstrap-vcpkg.bat
-          ./vcpkg/vcpkg install glfw3:x64-windows opengl:x64-windows
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
 
-      # Step 3: Set Up Dependencies (macOS Only)
-      - name: Install Dependencies (macOS)
-        if: runner.os == 'macOS'
-        run: |
-          brew update
-          brew install cmake glfw
+      - name: Build
+        run: cmake --build build --config Debug --parallel
 
-      # Step 4: Cache CMake and Build Artifacts
-      - name: Cache CMake
-        uses: actions/cache@v3
-        with:
-          path: |
-            build
-            ~/.cache/CMake
-          key: ${{ runner.os }}-cmake-${{ hashFiles('**/CMakeLists.txt') }}
-          restore-keys: |
-            ${{ runner.os }}-cmake-
-
-      # Step 5: Build Project (Linux)
-      - name: Build Project (Linux)
-        if: runner.os == 'Linux'
-        run: |
-          mkdir -p build
-          cd build
-          cmake ..
-          make -j12
-
-      # Step 5: Build Project (Windows)
-      - name: Build Project (Windows)
-        if: runner.os == 'Windows'
-        run: |
-          if (Test-Path -Path "build") {
-            if ((Get-Item "build").PSIsContainer) {
-              Remove-Item -Recurse -Force "build"
-            } else {
-              Remove-Item -Force "build"
-            }
-          }
-          mkdir build
-          cd build
-          cmake -G "Visual Studio 17 2022" -DCMAKE_TOOLCHAIN_FILE=../vcpkg/scripts/buildsystems/vcpkg.cmake ..
-          cmake --build . --config Debug
-        shell: pwsh
-
-      # Step 5: Build Project (macOS)
-      - name: Build Project (macOS)
-        if: runner.os == 'macOS'
-        run: |
-          mkdir -p build
-          cd build
-          cmake ..
-          make -j$(sysctl -n hw.ncpu)
-
-      # # Step 6: Run Tests (Uncomment if needed)
-      # - name: Run Tests
-      #   run: |
-      #     ./scripts/run_tests.sh
-
-      # Step 6: Upload Build Artifacts (Linux)
-      - name: Upload Build Artifacts (Linux)
-        if: runner.os == 'Linux'
+      - name: Upload Build Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: build-artifacts-linux-${{ github.run_id }}
-          path: build
-
-      # Step 6: Upload Build Artifacts (Windows)
-      - name: Upload Build Artifacts (Windows)
-        if: runner.os == 'Windows'
-        uses: actions/upload-artifact@v4
-        with:
-          name: build-artifacts-windows-${{ github.run_id }}
-          path: build
-
-      # Step 6: Upload Build Artifacts (macOS)
-      - name: Upload Build Artifacts (macOS)
-        if: runner.os == 'macOS'
-        uses: actions/upload-artifact@v4
-        with:
-          name: build-artifacts-macos-${{ github.run_id }}
-          path: build
+          name: digikrom-${{ runner.os }}-${{ github.run_id }}
+          path: build/bin
