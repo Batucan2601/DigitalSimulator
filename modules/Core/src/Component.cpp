@@ -253,7 +253,12 @@ void Component::OnLeftClick(const InputEvent& event)
 {
     // check bb
     Vector2 pos = {(float)event.pos.x, (float)event.pos.y};
-    bool isCol = RaylibExt::CheckCollisionPointRecWithMargin(pos, this->bd);
+    // Pins sit on the edge of the body (an input element's on its corner), so half of a pin
+    // lies outside bd: a click there still belongs to this component.
+    bool pinIsOutput = false;
+    int pinIndex = -1;
+    bool isCol = RaylibExt::CheckCollisionPointRecWithMargin(pos, this->bd) ||
+                 this->findPinAt(pos, pinIsOutput, pinIndex);
     if (!isCol)
     {
         //check yourself, 
@@ -290,9 +295,10 @@ void Component::OnLeftClick(const InputEvent& event)
             /*circuit->addConnection(
                 possibleConnection.sourceGate, possibleConnection.sourceLogic,
                 possibleConnection.targetGate, possibleConnection.targetLogic);*/
+            const Vector2 pinPos = possibleConnection.physCon.wires.back();
             circuit->active_wire->getInstance()->is_registered = true;
-            circuit->active_wire->getInstance()->start = pos;
-            circuit->active_wire->getInstance()->end = pos;
+            circuit->active_wire->getInstance()->start = pinPos;
+            circuit->active_wire->getInstance()->end = pinPos;
             InputResolver::RegisterHandler((circuit->active_wire->getInstance()));
             std::vector<std::weak_ptr<IInputHandler>>  handler = {circuit->connections[circuit->connections.size() - 1]};
              
@@ -305,62 +311,54 @@ void Component::OnLeftClick(const InputEvent& event)
         }
         return;
     }
-    // check if a connection already selected.
-    if( InputResolver::getSelectedHandler().size() != 1 )
+    // A wire is being drawn: a click on one of our pins completes it.
+    this->completeActiveWire(pos);
+}
+// Completes the wire being drawn (the selected, half-built connection) on the pin of this
+// component at `pos`. Used by a click on the pin and by releasing a drag over it.
+bool Component::completeActiveWire(const Vector2& pos)
+{
+    auto selected = InputResolver::getSelectedHandler();
+    if (selected.size() != 1 || !selected[0].lock())
     {
-        return;
+        return false;
     }
-    if(!InputResolver::getSelectedHandler()[0].lock() )
+    auto handler = dynamic_cast<CircuitElements::Connection*>(selected[0].lock().get());
+    if (!handler || handler->is_connected || !handler->sourceGate)
     {
-        return;
+        return false;
     }
-    if (auto handler =
-            dynamic_cast<CircuitElements::Connection*>(InputResolver::getSelectedHandler()[0].lock().get()))
+    CircuitElements::Connection possibleConnection;
+    if (!this->is_connection_clicked(pos, possibleConnection))
     {
-        if (this->is_connection_clicked(pos, possibleConnection))
-        {
-
-            // the source should be output
-            // the target should be an input
-            bool is_output = false;
-            bool is_input = false;
-            for (size_t i = 0; i < handler->sourceGate->outputs.size(); i++)
-            {
-                if (handler->sourceGate->outputs[i].name == handler->sourceLogic)
-                {
-                    is_output = true;
-                    break;
-                }
-            }
-            for (size_t i = 0; i < possibleConnection.sourceGate->inputs.size(); i++)
-            {
-                if (possibleConnection.sourceGate->inputs[i].name ==
-                    possibleConnection.sourceLogic)
-                {
-                    is_input = true;
-                    break;
-                }
-            }
-            if (is_output != is_input)  // if one is true one is false
-            {
-                return;
-            }
-            handler->targetGate = possibleConnection.sourceGate;
-            handler->targetLogic = possibleConnection.sourceLogic;
-            handler->is_connected = true;
-            if (!is_output && !is_input)
-            {
-                std::shared_ptr<Component> temp_ptr = std::static_pointer_cast<Component>(handler->sourceGate);
-                handler->sourceGate = handler->targetGate;
-                handler->targetGate = temp_ptr;
-
-                std::string temp_str = handler->sourceLogic;
-                handler->sourceLogic = handler->targetLogic;
-                handler->targetLogic = temp_str;
-            }
-            InputResolver::RegisterHandler(handler->shared_from_this());
-        }
+        return false;
     }
+    if (possibleConnection.sourceGate == handler->sourceGate &&
+        possibleConnection.sourceLogic == handler->sourceLogic)
+    {
+        return false;  // back on the pin the wire started from
+    }
+    // the source should be output
+    // the target should be an input
+    bool is_output = handler->sourceGate->getOutputByName(handler->sourceLogic) >= 0;
+    bool is_input = possibleConnection.sourceGate->getInputByName(possibleConnection.sourceLogic) >= 0;
+    if (is_output != is_input)  // output->output or input->input
+    {
+        return false;
+    }
+    handler->targetGate = possibleConnection.sourceGate;
+    handler->targetLogic = possibleConnection.sourceLogic;
+    handler->is_connected = true;
+    // The active wire (handled after the components) draws its last segment to `end`:
+    // make that the pin, not the snapped mouse position.
+    CircuitElements::ActiveWire::getInstance()->end = possibleConnection.physCon.wires.back();
+    if (!is_output && !is_input)  // started on an input, ended on an output: flip direction
+    {
+        std::swap(handler->sourceGate, handler->targetGate);
+        std::swap(handler->sourceLogic, handler->targetLogic);
+    }
+    InputResolver::RegisterHandler(handler->shared_from_this());
+    return true;
 }
 void Component::OnRightClick(const InputEvent& event)
 {
@@ -386,14 +384,19 @@ static Vector2 dif;
 
 static void UpdateConnection(Component* gate)
 {
-    (void) gate;
     auto circuit = CircuitController::getInstance()->getCircuit();
 
-    // Iterate backwards so removing a broken connection by index doesn't shift
-    // the indices still to be visited.
+    // Re-route only the wires attached to the moved gate: the others keep their (possibly
+    // hand-made) paths. Iterate backwards so removing a broken connection by index doesn't
+    // shift the indices still to be visited.
     for (int i = static_cast<int>(circuit->connections.size()) - 1; i >= 0; i--)
     {
-        if (!CircuitElements::rerouteConnection(*circuit->connections[i]))
+        const auto& c = circuit->connections[i];
+        if (c->sourceGate.get() != gate && c->targetGate.get() != gate)
+        {
+            continue;
+        }
+        if (!CircuitElements::rerouteConnection(*c))
         {
             circuit->removeConnection(i);
         }
@@ -471,20 +474,29 @@ void Component::OnDown(InputEvent& event)
         InputResolver::setDragMode(DragMode::DraggingSelection);
         event.consumed = true;
         Rectangle rec = {event.pos.x + dif.x, event.pos.y + dif.y, 0, 0};
-        this->setPosition(rec.x, rec.y);
         if (isFirst)
         {
-            posBeforeDrag = {rec.x, rec.y};
+            posBeforeDrag = {this->bd.x, this->bd.y};
             isFirst = false;
         }
-        // check the connections and their endpoints
-        UpdateConnection(this);
-        ReducePhysicalWires(this);
+        // A click without movement (e.g. toggling an input) must not touch any wire.
+        if (rec.x != this->bd.x || rec.y != this->bd.y)
+        {
+            this->setPosition(rec.x, rec.y);
+            UpdateConnection(this);
+            ReducePhysicalWires(this);
+        }
     }
 }
 
 void Component::OnRelease(const InputEvent& event)
 {
+    // Drag-to-connect: pressing on a pin starts a wire, releasing over another pin ends it.
+    if (CircuitElements::ActiveWire::getInstance()->is_registered)
+    {
+        this->completeActiveWire({(float)event.pos.x, (float)event.pos.y});
+        return;
+    }
     // if only one selected. 
     if( InputResolver::getSelectedHandler().size() != 1)
     {
@@ -535,7 +547,14 @@ void Component::OnRelease(const InputEvent& event)
             rec.x = v.x + dif.x;
             rec.y = v.y + dif.y;
             Vector2 snapped = Utils::SnapToNearestGrid(rec);
-            CircuitController::getInstance()->moveComponent(shared_from_this(), posBeforeDrag, snapped);
+            if (snapped.x != posBeforeDrag.x || snapped.y != posBeforeDrag.y)
+            {
+                CircuitController::getInstance()->moveComponent(shared_from_this(), posBeforeDrag, snapped);
+            }
+            else
+            {
+                this->setPosition(posBeforeDrag.x, posBeforeDrag.y);  // a click: nothing moved
+            }
         }
         isFirst = true;
         isDragging = false;
@@ -545,10 +564,9 @@ void Component::OnRelease(const InputEvent& event)
 void Component::OnMove(const InputEvent& event)
 {
     Vector2 mouse_pos = {(float)event.pos.x, (float)event.pos.y};
-    CircuitElements::Connection temp;
-    if (CheckMouseOnInOut(mouse_pos, temp))
+    if (!this->findPinAt(mouse_pos, this->hoveredPinIsOutput, this->hoveredPin))
     {
-        // this should change the input color
+        this->hoveredPin = -1;
     }
     bool currently_hovered = RaylibExt::CheckCollisionPointRecWithMargin(mouse_pos, this->bd);
     if (currently_hovered && !this->is_hovered)
@@ -597,42 +615,46 @@ void Component::OnKeyPress(const InputEvent& event)
     }
 }
 
+bool Component::findPinAt(const Vector2& point, bool& isOutput, int& index) const
+{
+    // Same reach as before (half of IN_OUT_INTERACTION plus the collision margin), but
+    // measured from the pin centre and the nearest pin wins.
+    const float reach = AppSettings::appSettings.IN_OUT_INTERACTION / 2 + RaylibExt::DEFAULT_COLLISION_MARGIN;
+    float best = reach * reach;
+    index = -1;
+    auto consider = [&](const std::vector<Signal>& pins, bool outputs) {
+        for (size_t i = 0; i < pins.size(); i++)
+        {
+            const float dx = point.x - pins[i].pos.x;
+            const float dy = point.y - pins[i].pos.y;
+            const float d2 = dx * dx + dy * dy;
+            if (d2 <= best)
+            {
+                best = d2;
+                index = static_cast<int>(i);
+                isOutput = outputs;
+            }
+        }
+    };
+    consider(inputs, false);
+    consider(outputs, true);
+    return index >= 0;
+}
+
 bool Component::CheckMouseOnInOut(const Vector2& mousePosition,
                                     CircuitElements::Connection& connection)
 {
-    std::shared_ptr<Component> itself = shared_from_this();
-    Rectangle rec;
-    for (size_t i = 0; i < inputs.size(); i++)
+    bool isOutput = false;
+    int index = -1;
+    if (!findPinAt(mousePosition, isOutput, index))
     {
-        rec.x = inputs[i].pos.x - AppSettings::appSettings.IN_OUT_RECT_WIDTH;
-        rec.y = inputs[i].pos.y - AppSettings::appSettings.IN_OUT_RECT_WIDTH;
-        rec.width = AppSettings::appSettings.IN_OUT_INTERACTION;
-        rec.height = AppSettings::appSettings.IN_OUT_INTERACTION;
-        if (RaylibExt::CheckCollisionPointRecWithMargin(mousePosition, rec))
-        {
-            connection.sourceGate = itself;
-            connection.sourceLogic = inputs[i].name;
-            Vector2 pos = {rec.x, rec.y};
-            connection.physCon.wires.push_back(pos);
-            return true;
-        }
+        return false;
     }
-    for (size_t i = 0; i < outputs.size(); i++)
-    {
-        rec.x = outputs[i].pos.x - AppSettings::appSettings.IN_OUT_RECT_WIDTH;
-        rec.y = outputs[i].pos.y - AppSettings::appSettings.IN_OUT_RECT_WIDTH;
-        rec.width = AppSettings::appSettings.IN_OUT_INTERACTION;
-        rec.height = AppSettings::appSettings.IN_OUT_INTERACTION;
-        if (RaylibExt::CheckCollisionPointRecWithMargin(mousePosition, rec))
-        {
-            connection.sourceGate = itself;
-            connection.sourceLogic = outputs[i].name;
-            Vector2 pos = {rec.x, rec.y};
-            connection.physCon.wires.push_back(pos);
-            return true;
-        }
-    }
-    return false;
+    const Signal& pin = isOutput ? outputs[index] : inputs[index];
+    connection.sourceGate = shared_from_this();
+    connection.sourceLogic = pin.name;
+    connection.physCon.wires.push_back(pin.pos);  // the pin itself: wires start/end on it
+    return true;
 }
 
 const Texture2D& Component::getTexture() const 

@@ -190,6 +190,11 @@ class Component : public LogicElements::GateObserver ,  public IInputHandler , p
     virtual void evaluate();
     bool is_connection_clicked(const Vector2& mousePos,
     CircuitElements::Connection& possibleConnection);
+    // Nearest pin (input or output) within pin-hit range of `point`. Picks the closest one,
+    // so neighbouring pins 25 px apart never steal each other's clicks.
+    bool findPinAt(const Vector2& point, bool& isOutput, int& index) const;
+    int hoveredPin = -1;              // pin under the mouse (index), -1 if none
+    bool hoveredPinIsOutput = false;  // which list hoveredPin indexes
     bool CheckMouseOnInOut(const Vector2& mousePosition,
     CircuitElements::Connection& connection);
     const Texture2D& getTexture() const;
@@ -214,6 +219,7 @@ class Component : public LogicElements::GateObserver ,  public IInputHandler , p
     std::function<void(Component&)> evaluateFunction;  // Stores gate logic
     virtual nlohmann::json serialize() const = 0;
     protected:
+        bool completeActiveWire(const Vector2& pos);
         virtual void OnLeftClick(const InputEvent& event);
         virtual void OnDown(InputEvent& event);
         virtual void OnRelease(const InputEvent& event);

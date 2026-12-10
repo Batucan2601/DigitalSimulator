@@ -103,6 +103,7 @@ namespace LogicElementsDraw
         DrawText(comp->m_name.c_str(), comp->bd.x + comp->bd.width/4, comp->bd.y, 10, BLACK);
         //DrawTextEx(Font font, const char *text, Vector2 position, float fontSize, float spacing, Color tint)    
     }
+    static void DrawHoveredPin(const Component& gate);
     void DrawCircuit( std::shared_ptr<CircuitController> circuitController)
     {
         // auto start = std::chrono::high_resolution_clock::now();  // ✅ Start timing
@@ -196,6 +197,12 @@ namespace LogicElementsDraw
                 // draw their interactable points
                 DrawInteractableWirePoints(start, end, BLUE);
             }
+        }
+
+        // 3 - Pin under the mouse, on top of everything drawn so far
+        for (const auto& gate : circuit->gates)
+        {
+            DrawHoveredPin(*gate);
         }
 
         // color green the selected wires
@@ -316,6 +323,23 @@ namespace LogicElementsDraw
         {
             DrawRectangleLinesEx(rec, 2.0f, RED);
         }
+    }
+
+    // The pin a click would grab, drawn after the wires so they can't hide it.
+    static void DrawHoveredPin(const Component& gate)
+    {
+        if (gate.hoveredPin < 0)
+        {
+            return;
+        }
+        const auto& pins = gate.hoveredPinIsOutput ? gate.outputs : gate.inputs;
+        if (gate.hoveredPin >= (int)pins.size())
+        {
+            return;
+        }
+        const Vector2 p = pins[gate.hoveredPin].pos;
+        const float w = AppSettings::appSettings.IN_OUT_RECT_WIDTH * 2;
+        DrawRectangleLinesEx({p.x - w / 2, p.y - w / 2, w, w}, 3.0f, YELLOW);
     }
 
     void DrawInOut(std::shared_ptr<Component> gate)
