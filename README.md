@@ -32,8 +32,8 @@ Digikrom is a **cross-platform** digital logic simulation software built using *
 ### **🐧 Linux (Debian-based: Ubuntu, Mint)**
 
 ```sh
-wget https://github.com/batucan2601/DigitalSimulator/releases/latest/download/DigitalSimulator-1.0.0-Linux.deb
-sudo dpkg -i DigitalSimulator-1.0.0-Linux.deb
+wget https://github.com/batucan2601/DigitalSimulator/releases/latest/download/digikrom_1.0_amd64.deb
+sudo dpkg -i digikrom_1.0_amd64.deb
 sudo apt-get install -f  # Fix dependencies if needed
 ```
 
@@ -62,7 +62,10 @@ external/          third-party submodules
 cmake/             shared CMake helpers
 ```
 
-**Packaging**
+Assets are looked up at runtime next to the executable (`assets/`, or
+`../share/digikrom/assets` for installed builds); `DIGIKROM_ASSETS_DIR` overrides this.
+
+**Packaging** (run inside the build directory)
 
 **Linux**
 
