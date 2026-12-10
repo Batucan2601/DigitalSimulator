@@ -15,3 +15,6 @@
 *.lss
 *.map
 *.sym
+# runtime files written by the app (ImGui window layout, saved circuits)
+imgui.ini
+*.dr
