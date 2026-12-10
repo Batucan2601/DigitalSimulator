@@ -290,6 +290,19 @@ namespace CircuitElements
             {
                 OnRightClick(event);
             }
+            if (event.mouseState == MouseEventState::Release)
+            {
+                // A drag released over a pin completed the connection (components see the
+                // release first): draw the last segment and stop, as a click would.
+                auto selected = InputResolver::getSelectedHandler();
+                auto* con = selected.size() == 1 && selected[0].lock()
+                                ? dynamic_cast<Connection*>(selected[0].lock().get())
+                                : nullptr;
+                if (con && con->is_connected)
+                {
+                    OnLeftClick(event);
+                }
+            }
         }
     }
     void ActiveWire::OnMove(const InputEvent& event)
@@ -313,27 +326,32 @@ namespace CircuitElements
         IInputHandler* selectedHandler = (InputResolver::getSelectedHandler()[0].lock().get());
         if (Connection* d1 = dynamic_cast<Connection*>(selectedHandler))
         {
-            if (this->start.x == this->end.x && this->start.y == this->end.y)
+            if (this->start.x != this->end.x || this->start.y != this->end.y)
             {
-                return;
+                if (d1->physCon.wires.size() == 0)
+                {
+                    d1->physCon.wires.push_back({this->start.x, this->start.y});
+                }
+                Vector2 straight_line = Controls::Generate_straight_lines(this->start, this->end);
+                if (!(this->start.x == straight_line.x && this->start.y == straight_line.y))
+                {
+                    d1->physCon.wires.push_back(straight_line);
+                }
+                d1->physCon.wires.push_back({this->end.x, this->end.y});
+                // Next segment starts where this one ended (a pin is not on the grid, so
+                // don't snap it away).
+                this->start = this->end;
             }
-            if (d1->physCon.wires.size() == 0)
+            else if (d1->physCon.wires.size() < 2)
             {
-                d1->physCon.wires.push_back({this->start.x, this->start.y});
+                // Clicked on the start pin itself: nothing to add yet.
+                if (!d1->is_connected)
+                {
+                    return;
+                }
             }
-            Vector2 straight_line = Controls::Generate_straight_lines(this->start, this->end);
-            if (!(this->start.x == straight_line.x && this->start.y == straight_line.y))
-            {
-                d1->physCon.wires.push_back(straight_line);
-            }
-            if (straight_line.x == this->end.x && straight_line.y == this->end.y)
-            {
-                return;
-            }
-            d1->physCon.wires.push_back({this->end.x, this->end.y});
-            Rectangle pos_rec = {this->end.x, this->end.y, 0, 0};
-            this->start = Utils::SnapToNearestGrid(pos_rec);
-
+            // Finish once a pin completed the connection, also when the last corner was
+            // already on that pin (start == end).
             if (d1->is_connected)
             {
                 this->is_registered = false;

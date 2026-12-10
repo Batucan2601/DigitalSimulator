@@ -26,8 +26,9 @@ public:
         {
             if(circuit->active_wire->getInstance()->is_registered)
             {
-                circuit->active_wire->getInstance()->is_registered =  false; 
-                InputResolver::UnregisterHandler(circuit->active_wire->getInstance());
+                // Holding the button while drawing a wire is a drag-to-connect, not a
+                // marquee: leave the wire alone (right click cancels it).
+                return;
             }
             //InputResolver::setSelectedHandler(std::vector<IInputHandler*>{});
             // boş alan tespiti
