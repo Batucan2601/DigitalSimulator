@@ -38,6 +38,7 @@ namespace GUI
         if (ImGui::TreeNodeEx("Inputs"))
         {
             int i = 0;
+            int inputToRemove = -1;  // erased after the loop: erasing inside it invalidates `inputs`
             for (auto& inputs : logicGate->inputs)
             {
                 // Create a unique identifier that doesn't show in the UI.
@@ -56,7 +57,7 @@ namespace GUI
                     {
                         ImGui::TextColored({1.0f, 0.0f, 0.0f, 1.0f}, "Name already exists!");
                         strncpy(buf, inputs.name.c_str(), sizeof(buf)); // Reset to original name
-                        inputs.name[sizeof(buf) - 1] = '\0'; // Ensure null termination
+                        buf[sizeof(buf) - 1] = '\0';
                     }
                     
                 }
@@ -64,8 +65,7 @@ namespace GUI
                 label = "X" + label;
                 if (ImGui::Button(label.c_str()))
                 {
-                    logicGate->inputs.erase(logicGate->inputs.begin() + i);
-                    logicGate->setPosition(logicGate->bd.x, logicGate->bd.y);
+                    inputToRemove = i;
                 }
                 
                 if(inputs.type == SignalType::INTERNAL)
@@ -104,6 +104,11 @@ namespace GUI
                 inputs.val.resize(busSize);
                 
                 i++;
+            }
+            if (inputToRemove >= 0)
+            {
+                logicGate->inputs.erase(logicGate->inputs.begin() + inputToRemove);
+                logicGate->setPosition(logicGate->bd.x, logicGate->bd.y);
             }
             if (dynamic_cast<LogicElements::LogicGate*>(logicGate)) 
             {
@@ -159,7 +164,7 @@ namespace GUI
                     {
                         ImGui::TextColored({1.0f, 0.0f, 0.0f, 1.0f}, "Name already exists!");
                         strncpy(buf, outputs.name.c_str(), sizeof(buf)); // Reset to original name
-                        outputs.name[sizeof(buf) - 1] = '\0'; // Ensure null termination
+                        buf[sizeof(buf) - 1] = '\0';
                     }
                     
                 }
@@ -325,15 +330,15 @@ namespace GUI
             ImGui::Text("Target Input: %s", connection->targetLogic.c_str());
             int inputIndex = connection->sourceGate->getOutputByName(connection->sourceLogic); 
             int outputIndex = connection->targetGate->getInputByName(connection->targetLogic);
-            int inputSize = connection->targetGate->inputs[outputIndex].val.size();
-            int outputSize = connection->sourceGate->outputs[inputIndex].val.size();
             if (inputIndex < 0 || outputIndex < 0)
             {
                 ImGui::TextColored({1.0f, 0.0f, 0.0f, 1.0f}, "Invalid connection!");
                 ImGui::End();
                 return; 
             } 
-            else if(inputSize != outputSize )
+            int inputSize = connection->targetGate->inputs[outputIndex].val.size();
+            int outputSize = connection->sourceGate->outputs[inputIndex].val.size();
+            if(inputSize != outputSize )
             {
                 ImGui::TextColored({1.0f, 0.0f, 0.0f, 1.0f}, "Input and Output sizes do not match!");
                 ImGui::End();
