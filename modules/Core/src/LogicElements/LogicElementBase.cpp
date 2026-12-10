@@ -4,9 +4,6 @@
 #include <core/Component.h>
 #include <core/LogicElements/ComponentTextures.h>
 
-#ifndef PROJECT_ROOT_DIR
-#define PROJECT_ROOT_DIR "/path/to/project/root"  // Replace with the actual project root directory
-#endif
 #include <core/appSettings.h>
 
 #include <core/Controls.h>

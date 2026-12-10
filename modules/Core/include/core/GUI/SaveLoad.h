@@ -9,9 +9,6 @@
 #include <core/common_types.h>
 #include <filesystem>
 #include <string>
-#ifndef PROJECT_ROOT_DIR
-#define PROJECT_ROOT_DIR "/path/to/project/root"  // Replace with the actual project root directory
-#endif
 
 namespace GUI
 {

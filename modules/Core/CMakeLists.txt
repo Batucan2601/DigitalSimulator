@@ -12,7 +12,8 @@ target_link_libraries(Core PUBLIC
     nlohmann_json::nlohmann_json
 )
 
-# Used to locate assets/ at runtime.
-target_compile_definitions(Core PRIVATE PROJECT_ROOT_DIR="${PROJECT_SOURCE_DIR}")
+# Last-resort asset location for development builds (see core/Util/Paths.h). Installed and
+# packaged builds find assets relative to the executable instead.
+target_compile_definitions(Core PRIVATE DIGIKROM_SOURCE_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets")
 
 enable_compiler_warnings(Core)

@@ -1,9 +1,7 @@
 #include <core/LogicElements/LogicElementBase.h>
 #include <core/Component.h>
 #include <core/LogicElements/ComponentTextures.h>
-#ifndef PROJECT_ROOT_DIR
-#define PROJECT_ROOT_DIR "/path/to/project/root"  // Replace with the actual project root directory
-#endif
+#include <core/Util/Paths.h>
 #include <core/appSettings.h>
 
 namespace LogicElements
@@ -59,14 +57,14 @@ namespace LogicElements
     }
     static Texture2D loadAsset(const std::string& relativePath)
     {
-        std::string full_path = (std::filesystem::path(PROJECT_ROOT_DIR) / relativePath).string();
+        std::string full_path = Paths::asset(relativePath);
         return LoadTexture(full_path.c_str());
     }
 
     void init_OutlinedLogicTextures()
     {
         using CT = CircuitElements::ComponentType;
-        const std::string folder = "assets/gates/outlined_gates/";
+        const std::string folder = "gates/outlined_gates/";
         logicElementTextures[CT::AND] = loadAsset(folder + "newand.png");
         logicElementTextures[CT::OR] = loadAsset(folder + "newor.png");
         logicElementTextures[CT::NOT] = loadAsset(folder + "not.png");
@@ -85,7 +83,7 @@ namespace LogicElements
     void init_FilledLogicTextures()
     {
         using CT = CircuitElements::ComponentType;
-        const std::string folder = "assets/gates/filled_gates/";
+        const std::string folder = "gates/filled_gates/";
         logicElementTextures[CT::AND_FILLED] = loadAsset(folder + "and.png");
         logicElementTextures[CT::OR_FILLED] = loadAsset(folder + "or.png");
         logicElementTextures[CT::NOT_FILLED] = loadAsset(folder + "not.png");
