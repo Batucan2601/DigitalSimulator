@@ -3,7 +3,7 @@ name: C/C++ CI
 on:
   push:
     branches:
-      - main
+      - master
   pull_request:
     branches:
       - master
@@ -19,6 +19,8 @@ jobs:
       # Step 1: Checkout Code
       - name: Checkout Code
         uses: actions/checkout@v4
+        with:
+          submodules: recursive
 
       # Step 2: Set Up Dependencies (Linux Only)
       - name: Install Dependencies (Linux)

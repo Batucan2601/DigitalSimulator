@@ -37,11 +37,32 @@ sudo dpkg -i DigitalSimulator-1.0.0-Linux.deb
 sudo apt-get install -f  # Fix dependencies if needed
 ```
 
-**Build Project First**
-mkdir -p build
-cd build
-cmake ..
-cmake --build .
+## 🛠️ Building from Source
+
+Dependencies (raylib, Dear ImGui, rlImGui, ImGuiFileDialog, nlohmann/json) are git submodules under `external/`.
+
+```sh
+git clone --recursive https://github.com/Batucan2601/DigitalSimulator.git
+# or, in an existing clone:
+git submodule update --init --recursive
+
+cmake -S . -B build
+cmake --build build
+./build/bin/Digikrom
+```
+
+### Project layout
+
+```
+apps/Digikrom/     application entry point
+modules/Core/      simulation, components and GUI (static library)
+  include/core/    public headers, included as <core/...>
+  src/
+external/          third-party submodules
+cmake/             shared CMake helpers
+```
+
+**Packaging**
 
 **Linux**
 

@@ -1,0 +1,9 @@
+#include <core/GUI/BaseWindow.h>
+#include <core/GUI/GUIEditor.h>
+#include <core/GUI/GUIManager.h>
+#include <core/GUI/GUIMenuBar.h>
+#include <core/GUI/GUIStyle.h>
+#include <core/GUI/LogicGateInfo.h>
+#include <core/GUI/SaveLoad.h>
+#include <core/GUI/Settings.h>
+#include <core/GUI/Tools.h>
