@@ -34,7 +34,7 @@ class CircuitController : public IInputHandler, public std::enable_shared_from_t
     protected:
         CircuitController(std::string logger_name = "circuit");
         virtual void OnKeyPress(const InputEvent& event);
-        virtual void OnInputEvent( InputEvent& event);
+        void OnInputEvent( InputEvent& event) override;
     private:
     SP_Circuit circuit;
     std::unique_ptr<Command::UndoManager> undoManager;

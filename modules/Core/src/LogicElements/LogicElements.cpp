@@ -8,6 +8,25 @@
 
 namespace CircuitElements
 {
+    bool rerouteConnection(Connection& c)
+    {
+        if (!c.sourceGate || !c.targetGate)
+        {
+            return false;
+        }
+        int outputIndex = c.sourceGate->getOutputByName(c.sourceLogic);
+        int inputIndex = c.targetGate->getInputByName(c.targetLogic);
+        if (outputIndex < 0 || inputIndex < 0)
+        {
+            return false;
+        }
+        Vector2 posStart = c.sourceGate->outputs[outputIndex].pos;
+        Vector2 posEnd = c.targetGate->inputs[inputIndex].pos;
+        Vector2 corner = Controls::Generate_straight_lines(posStart, posEnd);
+        c.physCon.wires = std::vector<Vector2>{posStart, corner, posEnd};
+        return true;
+    }
+
     void Circuit::addGate(std::shared_ptr<Component> gate)
     {
         this->m_logger.info("Gate added to the circuit.");
@@ -30,17 +49,6 @@ namespace CircuitElements
 
 
         this->connections.push_back(c);
-    }
-    std::shared_ptr<Connection> Circuit::getConnectionPtr(Connection* conn) {
-        if (!conn) {
-            throw std::invalid_argument("Null pointer passed to getConnectionPtr");
-        }
-
-        // Dummy shared_ptr that owns nothing
-        std::shared_ptr<Connection> owner(nullptr, [](Connection*){});
-
-        // Aliasing constructor: shares ownership with 'owner' but points to conn
-        return std::shared_ptr<Connection>(owner, conn);
     }
     void Circuit::removeComponent()
     {
@@ -79,37 +87,54 @@ namespace CircuitElements
     }
     bool Circuit::removeConnection(Connection* con)
     {
-        for (int i = 0; i < (int)this->connections.size() ;  i++ ) 
+        for (int i = 0; i < (int)this->connections.size(); i++)
         {
-            if( con->sourceGate == this->connections[i].get()->sourceGate &&
-            con->targetGate == this->connections[i].get()->targetGate)
+            if (this->connections[i].get() == con)
             {
-                removeConnection(i);
+                return removeConnection(i);
             }
         }
-        return false; 
+        return false;
     }
     void Circuit::evaluate()
     {
-        bool stabilized = false;
-        int iterations = 0;
-        const int maxIterations = 100;  // Prevent infinite loops
-        
-        
+        // Clocks are driven by wall time: advance them once per evaluation.
         for (auto& component : gates)
         {
             if (auto clock = std::dynamic_pointer_cast<Clock>(component))
             {
-                clock->evaluate(); // Simulate interrupt or hardware clock behavior
+                clock->evaluate();
             }
         }
 
-        while (!stabilized && iterations < maxIterations)
+        // Propagate until nothing changes (combinational settling). A circuit with a
+        // combinational loop (e.g. a NOT gate feeding itself) never settles; in that
+        // case we stop after maxIterations and keep the last state instead of aborting.
+        const int maxIterations = 100;
+        bool stabilized = false;
+        for (int iteration = 0; iteration < maxIterations && !stabilized; iteration++)
         {
             stabilized = true;
+            for (auto& conn : connections)
+            {
+                if (!conn->sourceGate || !conn->targetGate || conn->targetLogic.empty())
+                {
+                    continue;  // half-built connection
+                }
+                std::vector<SignalVal> sourceValue = conn->sourceGate->getOutput(conn->sourceLogic);
+                int inputIndex = conn->targetGate->getInputByName(conn->targetLogic);
+                if (inputIndex >= 0 && conn->targetGate->inputs[inputIndex].val != sourceValue)
+                {
+                    conn->targetGate->setInput(conn->targetLogic, sourceValue);
+                    stabilized = false;
+                }
+            }
             for (auto& gate : gates)
             {
-                gate->evaluate();
+                if (std::dynamic_pointer_cast<Clock>(gate))
+                {
+                    continue;
+                }
                 auto previousOutputs = gate->getOutputs();
                 gate->evaluate();
                 if (gate->getOutputs() != previousOutputs)
@@ -117,25 +142,14 @@ namespace CircuitElements
                     stabilized = false;
                 }
             }
-            // Then, update the inputs based on the connections.
-            for (auto& conn : connections)
-            {
-                std::vector<SignalVal> sourceValue = conn.get()->sourceGate->getOutput(conn.get()->sourceLogic);
-                if (conn.get()->targetLogic != "")
-                {
-                    conn.get()->targetGate->setInput(conn.get()->targetLogic, sourceValue);
-                }
-            }
-            iterations++;
         }
-        if (iterations == maxIterations)
+        if (!stabilized && !m_reportedUnstable)
         {
-            // Handle infinite loop case
-            throw std::runtime_error("Circuit evaluation did not stabilize.");
+            m_logger.warning("Circuit evaluation did not stabilize (combinational loop?).");
         }
+        m_reportedUnstable = !stabilized;
 
         this->removeComponent();  // Clean up gates marked for deletion
-
     }
     int Circuit::giveNewId()
     {
@@ -163,8 +177,11 @@ namespace CircuitElements
     }
     void Connection::OnLeftClick(const InputEvent& event)
     {
-        (void)event;
         // if hovering, create a new wire
+        if (!this->sourceGate || !this->targetGate || !this->circuit)
+        {
+            return;  // half-built connection: nothing to branch from yet
+        }
         Connection temp;
         bool isOnOut = this->sourceGate->CheckMouseOnInOut(event.pos ,temp );
         bool isOnIn = this->targetGate->CheckMouseOnInOut(event.pos ,temp );
@@ -284,7 +301,6 @@ namespace CircuitElements
         IInputHandler* selectedHandler = (InputResolver::getSelectedHandler()[0].lock().get());
         if (Connection* d1 = dynamic_cast<Connection*>(selectedHandler))
         {
-            std::cout << " selecting with  active wire " << std::endl;  
             if (this->start.x == this->end.x && this->start.y == this->end.y)
             {
                 return;

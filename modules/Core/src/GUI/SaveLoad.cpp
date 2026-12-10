@@ -8,6 +8,22 @@ namespace GUI
 {
     SP_Circuit localCircuit;
 
+    // File dialogs start next to the current circuit file, else in the working directory
+    // (never in the build machine's source tree).
+    static std::string dialogStartDir(const SP_Circuit& circuit)
+    {
+        if (circuit && !circuit->file_path.empty())
+        {
+            auto dir = std::filesystem::path(circuit->file_path).parent_path();
+            std::error_code ec;
+            if (!dir.empty() && std::filesystem::is_directory(dir, ec))
+            {
+                return dir.string();
+            }
+        }
+        return ".";
+    }
+
     void SaveLoad::Draw(std::shared_ptr<CircuitController> circuitController)
     {
         SP_Circuit circuit = circuitController->getCircuit();
@@ -23,6 +39,7 @@ namespace GUI
                 break;
             case State::STATE_LOADSUBCIRCUIT:
                 drawSubcircuitWindow(circuit);
+                break;
             default:
                 break;
         }
@@ -64,7 +81,7 @@ namespace GUI
     {
         IGFD::FileDialogConfig config;
         config.flags = ImGuiFileDialogFlags_Modal;
-        config.path = std::filesystem::path(PROJECT_ROOT_DIR).string();
+        config.path = dialogStartDir(circuit);
 
         ImGuiFileDialog::Instance()->OpenDialog("SaveFileDlgKey", "Save Circuit", ".dr", config);
 
@@ -86,7 +103,7 @@ namespace GUI
     {
         IGFD::FileDialogConfig config;
         config.flags = ImGuiFileDialogFlags_Modal;
-        config.path = std::filesystem::path(PROJECT_ROOT_DIR).string();
+        config.path = dialogStartDir(circuit);
         ImGuiFileDialog::Instance()->OpenDialog("LoadFileDlgKey", "Load Circuit", ".dr", config);
         // In your rendering loop, display and handle the dialog:
         if (ImGuiFileDialog::Instance()->Display("LoadFileDlgKey"))
@@ -106,7 +123,7 @@ namespace GUI
     {
         IGFD::FileDialogConfig config;
         config.flags = ImGuiFileDialogFlags_Modal;
-        config.path = std::filesystem::path(PROJECT_ROOT_DIR).string();
+        config.path = dialogStartDir(circuit);
         ImGuiFileDialog::Instance()->OpenDialog("LoadFileDlgKey", "Load Circuit", ".dr", config);
         // In your rendering loop, display and handle the dialog:
         if (ImGuiFileDialog::Instance()->Display("LoadFileDlgKey"))
@@ -130,8 +147,6 @@ namespace GUI
 
     bool SaveLoad::loadCircuit(std::string fileName)
     {
-        std::cout << "Loading file from: " << fileName << std::endl;
-
         auto loaded_circuit = jsonparser_loadCircuit(fileName);
 
         CircuitController::getInstance()->setLoadedCircuit(loaded_circuit);
@@ -140,11 +155,9 @@ namespace GUI
     }
      bool SaveLoad::loadSubCircuit(std::string fileName)
     {
-        std::cout << "Loading file from: " << fileName << std::endl;
-        
         auto loaded_circuit = jsonparser_loadCircuit(fileName);
-        std::shared_ptr<SubcircuitComponent> ptr = std::make_shared<SubcircuitComponent>(loaded_circuit, "new_circuit");
-        CircuitController::getInstance()->addComponent(ptr);
+        auto ptr = std::make_shared<SubcircuitComponent>(loaded_circuit, "new_circuit");
+        CircuitController::getInstance()->addComponent(ptr);  // also registers it for input
 
         return true;
     }

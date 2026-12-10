@@ -11,10 +11,12 @@ enum class SelMode { Replace, Add, Toggle };
 
 class SelectionTool : public IInputHandler {
 public:
-    SelectionTool(SP_Circuit circuit)
+    explicit SelectionTool(SP_Circuit circuit)
         : circuit(circuit) {}
 
-    void OnInputEvent(InputEvent& e) {
+    void setCircuit(SP_Circuit newCircuit) { circuit = std::move(newCircuit); }
+
+    void OnInputEvent(InputEvent& e) override {
         if (e.type != InputType::Mouse)
         {
             return;

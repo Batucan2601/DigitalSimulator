@@ -60,76 +60,54 @@ inline SignalVal signal_xnor(SignalVal a, SignalVal b )
     return SignalVal::SIGNAL_0;
 }
 
-inline std::vector<SignalVal> signal_and(std::vector<SignalVal> a, std::vector<SignalVal> b )
+// Applies a bitwise operation to two buses. If the bus widths differ the result has the
+// width of `a` and missing bits of `b` are treated as unknown (X).
+template<typename Op>
+inline std::vector<SignalVal> signal_bitwise(const std::vector<SignalVal>& a,
+                                             const std::vector<SignalVal>& b, Op op)
 {
-    if( a.size() != b.size() )
+    std::vector<SignalVal> result(a.size(), SignalVal::SIGNAL_X);
+    for (size_t i = 0; i < a.size(); i++)
     {
-    //    throw std::invalid_argument("Signal vectors must be of the same size for AND operation.");
-    }
-    std::vector<SignalVal> result(a.size(), SignalVal::SIGNAL_Z);
-    for (size_t i = 0; i <a.size() ; i++)
-    {
-        result[i] = (signal_and(a[i], b[i]));
+        result[i] = op(a[i], i < b.size() ? b[i] : SignalVal::SIGNAL_X);
     }
     return result;
 }
 
-inline std::vector<SignalVal> signal_or(std::vector<SignalVal> a, std::vector<SignalVal> b )
+inline std::vector<SignalVal> signal_and(const std::vector<SignalVal>& a, const std::vector<SignalVal>& b)
 {
-    if( a.size() != b.size() )
-    {
-    //    throw std::invalid_argument("Signal vectors must be of the same size for AND operation.");
-    }
+    return signal_bitwise(a, b, [](SignalVal x, SignalVal y) { return signal_and(x, y); });
+}
+
+inline std::vector<SignalVal> signal_or(const std::vector<SignalVal>& a, const std::vector<SignalVal>& b)
+{
+    return signal_bitwise(a, b, [](SignalVal x, SignalVal y) { return signal_or(x, y); });
+}
+
+inline std::vector<SignalVal> signal_not(const std::vector<SignalVal>& a)
+{
     std::vector<SignalVal> result(a.size(), SignalVal::SIGNAL_Z);
-    for (size_t i = 0; i <a.size() ; i++)
+    for (size_t i = 0; i < a.size(); i++)
     {
-        result[i] = (signal_or(a[i], b[i]));
+        result[i] = signal_not(a[i]);
     }
     return result;
 }
 
-inline std::vector<SignalVal> signal_not(std::vector<SignalVal> a)
+inline std::vector<SignalVal> signal_xor(const std::vector<SignalVal>& a, const std::vector<SignalVal>& b)
 {
-    std::vector<SignalVal> result(a.size(), SignalVal::SIGNAL_Z);
-    for (size_t i = 0; i <a.size() ; i++)
-    {
-        result[i] = (signal_not(a[i]));
-    }
-    return result;
+    return signal_bitwise(a, b, [](SignalVal x, SignalVal y) { return signal_xor(x, y); });
 }
 
-inline std::vector<SignalVal> signal_xor(std::vector<SignalVal> a, std::vector<SignalVal> b )
+inline std::vector<SignalVal> signal_xnor(const std::vector<SignalVal>& a, const std::vector<SignalVal>& b)
 {
-    if( a.size() != b.size() )
-    {
-    //    throw std::invalid_argument("Signal vectors must be of the same size for AND operation.");
-    }
-    std::vector<SignalVal> result(a.size(), SignalVal::SIGNAL_Z);
-    for (size_t i = 0; i <a.size() ; i++)
-    {
-        result[i] = (signal_xor(a[i], b[i]));
-    }
-    return result;
-}
-
-inline std::vector<SignalVal> signal_xnor(std::vector<SignalVal> a, std::vector<SignalVal> b )
-{
-    if( a.size() != b.size() )
-    {
-    //    throw std::invalid_argument("Signal vectors must be of the same size for AND operation.");
-    }
-    std::vector<SignalVal> result(a.size(), SignalVal::SIGNAL_Z);
-    for (size_t i = 0; i <a.size() ; i++)
-    {
-        result[i] = (signal_xnor(a[i], b[i]));
-    }
-    return result;
+    return signal_bitwise(a, b, [](SignalVal x, SignalVal y) { return signal_xnor(x, y); });
 }
 
 struct Signal
 {
     std::string name;
-    Vector2 pos;
+    Vector2 pos{0.0f, 0.0f};
     std::vector<SignalVal> val;
     SignalType type = SignalType::INTERNAL;
 

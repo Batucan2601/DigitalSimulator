@@ -28,6 +28,10 @@ void Combinational::setInOutPositions()
     }
 
     //enable
+    if (this->inputs.empty())
+    {
+        return;
+    }
     float x = this->bd.x + this->bd.width/2;
     float y = this->bd.y;
     this->inputs[this->inputs.size()-1].pos = {x,y};

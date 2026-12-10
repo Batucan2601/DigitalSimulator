@@ -171,23 +171,16 @@ namespace LogicElementsDraw
                         }
                     }
                     
-                    Color signalColor = BLACK;
-                    switch (val[0])
+                    Color signalColor = BLUE;  // empty bus (width 0)
+                    if (!val.empty())
                     {
-                    case SignalVal::SIGNAL_0:
-                        signalColor = BLACK;
-                        break; 
-                    case SignalVal::SIGNAL_1:
-                        signalColor = GREEN; 
-                        break; 
-                    case SignalVal::SIGNAL_X:
-                        signalColor = PURPLE; 
-                        break; 
-                    case SignalVal::SIGNAL_Z:
-                        signalColor = YELLOW;
-                        break; 
-                    default:
-                        throw("Signal type undefined");
+                        switch (val[0])
+                        {
+                            case SignalVal::SIGNAL_0: signalColor = BLACK; break;
+                            case SignalVal::SIGNAL_1: signalColor = GREEN; break;
+                            case SignalVal::SIGNAL_X: signalColor = PURPLE; break;
+                            case SignalVal::SIGNAL_Z: signalColor = YELLOW; break;
+                        }
                     }
                     if( outSize != inSize)
                     {
@@ -283,7 +276,7 @@ namespace LogicElementsDraw
         {
             color = YELLOW;
         }
-        else if (gate->m_type == CircuitElements::ComponentType::XOR)
+        else if (gate->m_type == CircuitElements::ComponentType::XNOR)
         {
             color = ORANGE;
         }

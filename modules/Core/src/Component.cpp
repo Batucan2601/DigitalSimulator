@@ -9,7 +9,7 @@
 // Define static members.
 std::queue<InputEvent> InputResolver::queue;
 std::list<std::weak_ptr<IInputHandler>>
-    InputResolver::handlers;  // I do not really know what thefuck that is about
+    InputResolver::handlers;
 std::vector<std::weak_ptr<IInputHandler>> InputResolver::selectedHandler;
 bool InputResolver::m_blocked = false;
 void InputResolver::Init()
@@ -358,10 +358,9 @@ void Component::OnLeftClick(const InputEvent& event)
                 handler->sourceLogic = handler->targetLogic;
                 handler->targetLogic = temp_str;
             }
-            InputResolver::RegisterHandler(circuit->connections[circuit->connections.size() - 1]);
+            InputResolver::RegisterHandler(handler->shared_from_this());
         }
     }
-    
 }
 void Component::OnRightClick(const InputEvent& event)
 {
@@ -383,41 +382,26 @@ void Component::OnRightClick(const InputEvent& event)
 static Vector2 posBeforeDrag;
 static bool isFirst = true;
 static bool isDragging = false;
-Vector2 dif;
+static Vector2 dif;
 
-void UpdateConnection(Component* gate)
+static void UpdateConnection(Component* gate)
 {
-    (void) gate; 
-    auto controller = CircuitController::getInstance();
+    (void) gate;
     auto circuit = CircuitController::getInstance()->getCircuit();
 
     // Iterate backwards so removing a broken connection by index doesn't shift
     // the indices still to be visited.
     for (int i = static_cast<int>(circuit->connections.size()) - 1; i >= 0; i--)
     {
-        CircuitElements::Connection* c = circuit->connections[i].get();
-        if( c->sourceGate == nullptr || c->targetGate == nullptr)
+        if (!CircuitElements::rerouteConnection(*circuit->connections[i]))
         {
             circuit->removeConnection(i);
-            continue;
         }
-        int outputIndex = c->sourceGate->getOutputByName(c->sourceLogic);
-        int inputIndex = c->targetGate->getInputByName(c->targetLogic);
-        if( outputIndex == -1 || inputIndex == -1 )
-        {
-            circuit->removeConnection(i);
-            continue;
-        }
-        Vector2 posStart = c->sourceGate->outputs[outputIndex].pos;
-        Vector2 posEnd = c->targetGate->inputs[inputIndex].pos;
-        Vector2 pos  = Controls::Generate_straight_lines(posStart , posEnd);
-        c->physCon.wires = std::vector<Vector2>{posStart , pos , posEnd};
     }
 
 }
-void ReducePhysicalWires(Component* gate)
+static void ReducePhysicalWires(Component* gate)
 {
-    auto controller = CircuitController::getInstance();
     auto circuit = CircuitController::getInstance()->getCircuit();
     for (size_t i = 0; i < circuit->connections.size(); i++)
     {
@@ -550,8 +534,8 @@ void Component::OnRelease(const InputEvent& event)
         {
             rec.x = v.x + dif.x;
             rec.y = v.y + dif.y;
-            Vector2 v = Utils::SnapToNearestGrid(rec);
-            CircuitController::getInstance()->moveComponent( shared_from_this(), posBeforeDrag, v);
+            Vector2 snapped = Utils::SnapToNearestGrid(rec);
+            CircuitController::getInstance()->moveComponent(shared_from_this(), posBeforeDrag, snapped);
         }
         isFirst = true;
         isDragging = false;
@@ -581,16 +565,13 @@ void Component::OnEnter(const InputEvent& event)
 {
     // update the circuit->hoveredGate with this object
     (void)event;
-    
-    
-    if(!InputResolver::getSelectedHandler()[0].lock() )
+    const auto selected = InputResolver::getSelectedHandler();
+    if (selected.size() != 1)
     {
-        return; 
+        return;
     }
-    if (this == InputResolver::getSelectedHandler()[0].lock().get() &&
-        InputResolver::getSelectedHandler().size() == 1 )
+    if (this == selected[0].lock().get())
     {
-        
         CircuitController::getInstance()->getCircuit()->hoveredGate = shared_from_this();
     }
 }

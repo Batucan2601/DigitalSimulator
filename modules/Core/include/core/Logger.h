@@ -1,24 +1,24 @@
 #ifndef LOGGER_H
 #define LOGGER_H
+#include <array>
+#include <ctime>
 #include <iostream>
 #include <mutex>
 #include <sstream>
 #include <string>
 #include <core/Signal.h>
-#ifdef _WIN32
-#include <array>
-#endif
 namespace utils
 {
     class Logger
     {
       public:
+        // Ordered by severity: messages below m_logLevel are dropped.
         enum class LogLevel
         {
             DEBUG,
-            ERROR,
+            INFO,
             WARNING,
-            INFO
+            ERROR
         };
 
         static Logger& getInstance()
@@ -180,6 +180,7 @@ namespace utils
             case  SignalVal::SIGNAL_0: return "SIGNAL_0";
             case  SignalVal::SIGNAL_1: return "SIGNAL_1";
             case  SignalVal::SIGNAL_X: return "SIGNAL_X";
+            case  SignalVal::SIGNAL_Z: return "SIGNAL_Z";
             default:
                 return "UNKNOWN SIGNAL";
             }

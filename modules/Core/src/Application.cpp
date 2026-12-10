@@ -17,8 +17,9 @@ void Application::Init(int screenWidth, int screenHeight, int targetFps, const c
     std::string circuit_logger = "CircuitLogger";
     Application::circuitController = CircuitController::getInstance(circuit_logger);
     InitWindow(screenWidth, screenHeight, title);
-    // set exit key to 'q'
-    SetExitKey(KEY_Q);
+    // 'q' quits, but not through raylib's exit key: that fires even while typing into an
+    // ImGui text field. Handled in Run() instead.
+    SetExitKey(KEY_NULL);
     SetTargetFPS(targetFps);
     imguiManager->Init();
     LogicElements::comptextures_init_logicTextures(); // this should also be
@@ -31,7 +32,7 @@ void Application::Init(int screenWidth, int screenHeight, int targetFps, const c
 
 bool Application::ShouldClose()
 {
-    return WindowShouldClose();
+    return s_closeRequested || WindowShouldClose();
 }
 
 void Application::BeginFrame()
@@ -63,6 +64,7 @@ void Application::Update(std::shared_ptr<CircuitController> circuitController)
 void Application::Close()
 {
     imguiManager->Cleanup();
+    LogicElements::comptextures_unload_logicTextures();
     CloseWindow();
 }
 void Application::Show(GUIWindowType index)
@@ -77,7 +79,7 @@ void Application::Hide(GUIWindowType index)
 
 void Application::Run()
 {
-    while (!Application::ShouldClose()) // Detect window close button or ESC key
+    while (!Application::ShouldClose()) // window close button, 'q' or File/Exit
     {
         AppSettings::appSettings.screenHeight = GetScreenHeight();
         AppSettings::appSettings.screenWidth = GetScreenWidth();
@@ -90,8 +92,12 @@ void Application::Run()
         Application::EndFrame();
         // update each GUI object
         Application::Update(circuitController);
+        if (IsKeyPressed(KEY_Q) && !ImGui::GetIO().WantTextInput)
+        {
+            RequestClose();
+        }
     }
-    CloseWindow();
+    Application::Close();
 }
 
 

@@ -1,9 +1,7 @@
 #include <core/LogicElements/LogicElementBase.h>
 #include <core/Component.h>
 #include <core/LogicElements/ComponentTextures.h>
-#ifndef PROJECT_ROOT_DIR
-#define PROJECT_ROOT_DIR "/path/to/project/root"  // Replace with the actual project root directory
-#endif
+#include <core/Util/Paths.h>
 #include <core/appSettings.h>
 
 namespace LogicElements
@@ -36,14 +34,14 @@ namespace LogicElements
                                          &logicElementTextures[CircuitElements::ComponentType::XAND_FILLED]));
          componentInfoList->push_back(CircuitElements::ComponentInfo("XNOR Gate", CircuitElements::ComponentType::XNOR,
                                          &logicElementTextures[CircuitElements::ComponentType::XNOR],
-                                         &logicElementTextures[CircuitElements::ComponentType::XNOR]));
+                                         &logicElementTextures[CircuitElements::ComponentType::XNOR_FILLED]));
         componentInfoList->push_back(CircuitElements::ComponentInfo("INPUT0 Gate", CircuitElements::ComponentType::INPUT_0,
                                          &logicElementTextures[CircuitElements::ComponentType::INPUT_0],
                                          &logicElementTextures[CircuitElements::ComponentType::INPUT_0]));
         componentInfoList->push_back(CircuitElements::ComponentInfo("INPUT1 Gate", CircuitElements::ComponentType::INPUT_1,
                                          &logicElementTextures[CircuitElements::ComponentType::INPUT_1],
                                          &logicElementTextures[CircuitElements::ComponentType::INPUT_1]));
-         componentInfoList->push_back(CircuitElements::ComponentInfo("NOR Gate", CircuitElements::ComponentType::INPUT_1,
+         componentInfoList->push_back(CircuitElements::ComponentInfo("NOR Gate", CircuitElements::ComponentType::NOR,
                                          &logicElementTextures[CircuitElements::ComponentType::NOR],
                                          &logicElementTextures[CircuitElements::ComponentType::NOR]));
         componentInfoList->push_back(CircuitElements::ComponentInfo("CLK", CircuitElements::ComponentType::CLK,
@@ -57,88 +55,54 @@ namespace LogicElements
     {
         return logicElementTextures[type];
     }
+    static Texture2D loadAsset(const std::string& relativePath)
+    {
+        std::string full_path = Paths::asset(relativePath);
+        return LoadTexture(full_path.c_str());
+    }
+
     void init_OutlinedLogicTextures()
     {
-        std::string folder_path = "assets/gates/outlined_gates/";  // Use relative path
-        std::string file_path;
-
-        file_path = folder_path + "newand.png";  // Use relative path
-        std::string full_path = (std::filesystem::path(PROJECT_ROOT_DIR) / file_path).string();
-        logicElementTextures[CircuitElements::ComponentType::AND] = LoadTexture(full_path.c_str());
-
-        file_path = folder_path + "newor.png";  // Use relative path
-        full_path = (std::filesystem::path(PROJECT_ROOT_DIR) / file_path).string();
-        logicElementTextures[CircuitElements::ComponentType::OR] = LoadTexture(full_path.c_str());
-
-        file_path = folder_path + "not.png";  // Use relative path
-        full_path = (std::filesystem::path(PROJECT_ROOT_DIR) / file_path).string();
-        logicElementTextures[CircuitElements::ComponentType::NOT] = LoadTexture(full_path.c_str());
-
-        file_path = folder_path + "xand.png";  // Use relative path
-        full_path = (std::filesystem::path(PROJECT_ROOT_DIR) / file_path).string();
-        logicElementTextures[CircuitElements::ComponentType::XOR] = LoadTexture(full_path.c_str());
-
-        file_path = folder_path + "xor.png";  // Use relative path
-        full_path = (std::filesystem::path(PROJECT_ROOT_DIR) / file_path).string();
-        logicElementTextures[CircuitElements::ComponentType::XOR] = LoadTexture(full_path.c_str());
-
-        file_path = folder_path + "xnor.png";  // Use relative path
-        full_path = (std::filesystem::path(PROJECT_ROOT_DIR) / file_path).string();
-        logicElementTextures[CircuitElements::ComponentType::XNOR] = LoadTexture(full_path.c_str());
-
-        file_path = folder_path + "xor.png";  // Use relative path
-        full_path = (std::filesystem::path(PROJECT_ROOT_DIR) / file_path).string();
-        logicElementTextures[CircuitElements::ComponentType::NOR] = LoadTexture(full_path.c_str());
-
-        file_path = folder_path + "0.png";  // Use relative path
-        full_path = (std::filesystem::path(PROJECT_ROOT_DIR) / file_path).string();
-        logicElementTextures[CircuitElements::ComponentType::INPUT_0] = LoadTexture(full_path.c_str());
-
-        file_path = folder_path + "1.png";  // Use relative path
-        full_path = (std::filesystem::path(PROJECT_ROOT_DIR) / file_path).string();
-        logicElementTextures[CircuitElements::ComponentType::INPUT_1] = LoadTexture(full_path.c_str());
-
-        file_path = folder_path + "clk.png";  // Use relative path
-        full_path = (std::filesystem::path(PROJECT_ROOT_DIR) / file_path).string();
-        logicElementTextures[CircuitElements::ComponentType::CLK] = LoadTexture(full_path.c_str());
-
-        file_path = folder_path + "mux.png";  // Use relative path
-        full_path = (std::filesystem::path(PROJECT_ROOT_DIR) / file_path).string();
-        logicElementTextures[CircuitElements::ComponentType::MUX] = LoadTexture(full_path.c_str());
-        
+        using CT = CircuitElements::ComponentType;
+        const std::string folder = "gates/outlined_gates/";
+        logicElementTextures[CT::AND] = loadAsset(folder + "newand.png");
+        logicElementTextures[CT::OR] = loadAsset(folder + "newor.png");
+        logicElementTextures[CT::NOT] = loadAsset(folder + "not.png");
+        logicElementTextures[CT::XOR] = loadAsset(folder + "xor.png");
+        logicElementTextures[CT::XNOR] = loadAsset(folder + "xnor.png");
+        // TODO: there is no NAND (XAND) / NOR artwork yet ("xand.png" is actually an XOR shape).
+        // Reuse the AND / OR shapes so these gates are visible and in the right family.
+        logicElementTextures[CT::XAND] = loadAsset(folder + "newand.png");
+        logicElementTextures[CT::NOR] = loadAsset(folder + "newor.png");
+        logicElementTextures[CT::INPUT_0] = loadAsset(folder + "0.png");
+        logicElementTextures[CT::INPUT_1] = loadAsset(folder + "1.png");
+        logicElementTextures[CT::CLK] = loadAsset(folder + "clk.png");
+        // MUX has a single texture (the filled one, loaded below) for both canvas and Tools panel.
     }
+
     void init_FilledLogicTextures()
     {
-        std::string folder_path = "assets/gates/filled_gates/";  // Use relative path
-        std::string file_path;
-        std::string full_path = (std::filesystem::path(PROJECT_ROOT_DIR) / file_path).string();
+        using CT = CircuitElements::ComponentType;
+        const std::string folder = "gates/filled_gates/";
+        logicElementTextures[CT::AND_FILLED] = loadAsset(folder + "and.png");
+        logicElementTextures[CT::OR_FILLED] = loadAsset(folder + "or.png");
+        logicElementTextures[CT::NOT_FILLED] = loadAsset(folder + "not.png");
+        logicElementTextures[CT::XAND_FILLED] = loadAsset(folder + "and.png");  // TODO: NAND artwork
+        logicElementTextures[CT::XOR_FILLED] = loadAsset(folder + "xor.png");
+        logicElementTextures[CT::XNOR_FILLED] = loadAsset(folder + "xnor.png");
+        logicElementTextures[CT::MUX] = loadAsset(folder + "mux.png");
+    }
 
-        file_path = folder_path + "and.png";  // Use relative path
-        full_path = (std::filesystem::path(PROJECT_ROOT_DIR) / file_path).string();
-        logicElementTextures[CircuitElements::ComponentType::AND_FILLED] = LoadTexture(full_path.c_str());
-
-        file_path = folder_path + "or.png";  // Use relative path
-        full_path = (std::filesystem::path(PROJECT_ROOT_DIR) / file_path).string();
-        logicElementTextures[CircuitElements::ComponentType::OR_FILLED] = LoadTexture(full_path.c_str());
-
-        file_path = folder_path + "not.png";  // Use relative path
-        full_path = (std::filesystem::path(PROJECT_ROOT_DIR) / file_path).string();
-        logicElementTextures[CircuitElements::ComponentType::NOT_FILLED] = LoadTexture(full_path.c_str());
-
-        file_path = folder_path + "xand.png";  // Use relative path
-        full_path = (std::filesystem::path(PROJECT_ROOT_DIR) / file_path).string();
-        logicElementTextures[CircuitElements::ComponentType::XOR_FILLED] = LoadTexture(full_path.c_str());
-
-        file_path = folder_path + "xor.png";  // Use relative path
-        full_path = (std::filesystem::path(PROJECT_ROOT_DIR) / file_path).string();
-        logicElementTextures[CircuitElements::ComponentType::XAND_FILLED] = LoadTexture(full_path.c_str());
-
-        file_path = folder_path + "xnor.png";  // Use relative path
-        full_path = (std::filesystem::path(PROJECT_ROOT_DIR) / file_path).string();
-        logicElementTextures[CircuitElements::ComponentType::XNOR_FILLED] = LoadTexture(full_path.c_str());
-
-        file_path = folder_path + "mux.png";  // Use relative path
-        full_path = (std::filesystem::path(PROJECT_ROOT_DIR) / file_path).string();
-        logicElementTextures[CircuitElements::ComponentType::MUX] = LoadTexture(full_path.c_str());
+    void comptextures_unload_logicTextures()
+    {
+        for (auto& entry : logicElementTextures)
+        {
+            if (entry.second.id != 0)
+            {
+                UnloadTexture(entry.second);
+            }
+        }
+        logicElementTextures.clear();
+        componentInfoList.reset();
     }
 }

@@ -83,9 +83,11 @@ namespace GUI
     {
         createMenuItem("File", true, nullptr);
         createMenuItem("File/Open", false,
-                       []()
+                       [this]()
                        {
-                           ;
+                            if (auto* saveWindow = dynamic_cast<GUI::SaveLoad*>(windows["Save/Load"])) {
+                                saveWindow->state = GUI::SaveLoad::State::STATE_LOAD;
+                            }
                        });
         createMenuItem("File/Save", false,
                        [this]()  // Capture 'this' here
@@ -113,7 +115,7 @@ namespace GUI
         createMenuItem("File/Exit", false,
                        []()
                        {
-                           exit(1);
+                           Application::RequestClose();  // leave the main loop and clean up
                        });
         createMenuItem("Editor", false,
                        [this]()

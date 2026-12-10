@@ -35,27 +35,11 @@ namespace GUI
                 {
                     selectedHandler = selectedHandlerVec[0].lock();
                 }
-                if(dynamic_cast<Component*>(selectedHandler.get()))
+                if (auto component = std::dynamic_pointer_cast<Component>(selectedHandler))
                 {
-                    // remove the gate
-                    for (size_t i = 0; i < circuit->connections.size(); i++)
-                    {
-                        if (circuit->connections[i].get()->sourceGate.get() == selectedHandler.get() ||
-                            circuit->connections[i].get()->targetGate.get() == selectedHandler.get())
-                        {
-                            circuit->connections.erase(circuit->connections.begin() + i);
-                            i--;
-                        }
-                    }
-                    for (size_t i = 0; i < circuit->gates.size(); i++)
-                    {
-                        if (circuit->gates[i].get() == selectedHandler.get())
-                        {
-                            circuit->gates.erase(circuit->gates.begin() + i);
-                            i--;
-                        }
-                    }
-                    InputResolver::UnregisterHandler(selectedHandler);
+                    // Same path as the Delete key: undoable, unregisters gate and its wires.
+                    component->m_mark_for_deletion = true;
+                    circuitController->removeComponent(component);
                 }
                 else if (dynamic_cast<CircuitElements::Connection*>(selectedHandler.get()))
                 {
@@ -86,6 +70,6 @@ namespace GUI
     }
     void ContextMenu::Update(std::shared_ptr<CircuitController> circuitController)            
     {
-        (*circuitController);
+        (void)circuitController;
     }
 }

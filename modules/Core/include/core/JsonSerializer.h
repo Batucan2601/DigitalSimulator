@@ -31,7 +31,7 @@ void to_json(json& j, const Vector2& v);
 void to_json(json& j, const CircuitElements::Connection& conn);
 void to_json(json& j, const Signal& signal);
 void from_json(const json& j, Vector2& v);
-inline void from_json(const nlohmann::json& j, Signal& signal);
+void from_json(const json& j, Signal& signal);
 
 
 

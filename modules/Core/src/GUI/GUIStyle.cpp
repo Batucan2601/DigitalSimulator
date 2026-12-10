@@ -88,8 +88,7 @@ namespace GUIStyle
         colors[ImGuiCol_HeaderActive] = ImVec4(0.20f, 0.60f, 1.00f, 1.00f);
         // Load Custom Font (Replace with Your Path)
         /*io.Fonts->AddFontDefault();
-        std::string fontstr = PROJECT_ROOT_DIR +
-        std::string("/assets/fonts/Roboto_Condensed-Medium.ttf"); font =
+        std::string fontstr = Paths::asset("fonts/Roboto_Condensed-Medium.ttf"); font =
         io.Fonts->AddFontFromFileTTF(fontstr.c_str(), 24.0f, NULL,
         io.Fonts->GetGlyphRangesDefault()); io.Fonts->Build(); IM_ASSERT(font != NULL);*/
     }
