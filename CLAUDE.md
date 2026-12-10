@@ -1,7 +1,7 @@
 # CLAUDE.md
 
 Guidance for Claude Code when working in this repository.
-It describes the code base on `master` after PRs #38–#42 were merged (2026-12-11).
+It describes the code base on `master` after PRs #38–#47 were merged (2026-12-11).
 
 ## Project
 
@@ -63,7 +63,9 @@ assets/                         gate textures + fonts
 - **Component** (`Component.h`): base for everything placed on the canvas. Holds `inputs`/`outputs`
   (`Signal` = name + pos + `vector<SignalVal>` bus), bounding box `bd`, an `evaluateFunction`.
   Subclasses: `LogicGate` (AND/OR/NOT/XOR/XNOR/XAND(=NAND)/NOR), `InputElement` (toggle 0/1),
-  `Clock`, `Combinational` (MUX), `SubcircuitComponent`.
+  `Clock`, `Combinational` (MUX), `SubcircuitComponent`, `OutputElement` (probe/lamp: one input
+  `In`, no outputs, drawn by `LogicElementsDraw`, not by a texture).
+- **`ComponentType` is saved as its integer index** in `.dr` files: append new types at the end only.
 - **LogicElementFactory**: the only place gates should be created. It wires the evaluation lambda
   and **registers the component with `InputResolver`**.
 - **Input system** (`Component.h` / `Controls.cpp`): `Controls::Controls_update` turns raylib input
@@ -76,6 +78,14 @@ assets/                         gate textures + fonts
 - **Wiring flow**: click a pin → `CircuitController::addConnection` creates a *half-built*
   `Connection` (targetGate == nullptr) and selects it → clicks add wire corners via `ActiveWire` →
   clicking a compatible pin completes it (`is_connected = true`). Right-click cancels.
+  Drag-to-connect also works: releasing over a pin calls `Component::completeActiveWire`, and
+  `ActiveWire` finishes on that release. `SelectionTool` must not touch an active wire.
+  Pin hit test: `Component::findPinAt` picks the nearest pin. Wires start and end on pin positions.
+  Components see an event before `ActiveWire`, because handlers are called in registration order.
+- **Dragging** re-routes only the moved gate's wires (`UpdateConnection` in `Component.cpp`) and only
+  if it moved. `Circuit::removeConnection` resets the driven input to Z.
+- **Mouse events**: `Controls` emits `LeftClick` on press, `Down` only after an 80 ms hold, then
+  `Release`.
 - **GUI** (`GUI/`): `GUIManager` owns windows derived from `GUI::BaseWindow`
   (`Draw`/`Update`). `GUIManager::Show(GUIWindowType)` indexes `windows` **by enum order**, so the
   push order in `GUIManager::Init` must match `GUIWindowType`.
@@ -87,10 +97,13 @@ assets/                         gate textures + fonts
   the file replace the defaults; pin positions are recomputed, not read. `jsonparser_loadCircuit`
   has **no side effects** on the controller — callers decide (`SaveLoad::loadCircuit` →
   `setLoadedCircuit`, `loadSubCircuit` → wraps it in a `SubcircuitComponent`). Subcircuits are not
-  saved yet (warning).
+  saved yet (warning). A connection with fewer than 2 `wires` points is re-routed on load.
 - **Textures** (`LogicElements/ComponentTextures.cpp`): global `logicElementTextures` map and the
   `componentInfoList` that feeds the Tools panel. Unloaded in `Application::Close()`. There is no
   NAND (`XAND`) / NOR artwork: they reuse the AND / OR shapes (`xand.png` is actually an XOR shape).
+  The `OUTPUT` Tools icon is generated at startup (`makeOutputIcon`).
+- **Drawing** (`LogicElementsDraw.cpp`): pins and wires are coloured by value: 0 black, 1 green,
+  X purple; pins with no value are blue. The hovered pin's frame is drawn after the wires.
 - **Quitting**: `q` (ignored while an ImGui text field is active), window close, or File/Exit →
   `Application::RequestClose()`. Do not use raylib's `SetExitKey` (it fires while typing).
 
@@ -108,8 +121,9 @@ assets/                         gate textures + fonts
 
 ## Current status (2026-12-11)
 
-- No open PRs. #38–#42 are merged into `master` (`aa7d881`); CI is green on Ubuntu, Windows and
-  macOS.
+- No open PRs. #38–#47 are merged into `master` (`21458d3`). CI is green on Ubuntu, Windows and
+  macOS. Only `master` exists locally.
+- The new wiring (#47) has been tested headlessly only, not with a real mouse yet.
 - No tests in the repo yet (`TODO.md`). Verify changes by building with `-Werror`; for logic changes
   a headless program linking `libCore.a` works (no window needed).
 
@@ -119,6 +133,19 @@ assets/                         gate textures + fonts
 - `gh pr edit` fails on this repo (Projects classic deprecation error). Use
   `gh api -X PATCH repos/Batucan2601/DigitalSimulator/pulls/<n> -F body=@file` instead.
 - Before splitting work into commits, check that each commit builds, e.g. in a `git worktree`.
+- When grepping build output, use `error:`. A CMake reconfigure prints `-Werror=...` lines that
+  match a plain `error`.
+- There is no GUI automation (xdotool etc.) on the dev machine. To check visuals, write a program that:
+  - calls `Application::Init(600, 600, …)` (the camera is centred from this size) and then
+    `SetWindowSize(...)`, because the editor texture resizes only on `IsWindowResized`;
+  - copies the repo's `imgui.ini` next to it;
+  - loads the circuit with `setLoadedCircuit`;
+  - repeats the `Run()` loop body (including the `appSettings` screen-size update) and calls
+    `TakeScreenshot`.
+  `Update()` resets hover state from the real mouse every frame.
+- Headless input tests: right-clicking a gate opens the context menu, which crashes without a GUI.
+  Right-click on empty space instead.
+- To set an input's value in code, set `m_type` to `INPUT_0`/`INPUT_1` **and** `m_texture`.
 
 ## Session workflow
 
