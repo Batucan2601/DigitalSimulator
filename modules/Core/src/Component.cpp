@@ -391,32 +391,29 @@ void UpdateConnection(Component* gate)
     auto controller = CircuitController::getInstance();
     auto circuit = CircuitController::getInstance()->getCircuit();
 
-    std::vector<int> toBeDeletedIndices; //delete problematic indices
-    for (size_t i = 0; i < circuit->connections.size(); i++)
+    // Iterate backwards so removing a broken connection by index doesn't shift
+    // the indices still to be visited.
+    for (int i = static_cast<int>(circuit->connections.size()) - 1; i >= 0; i--)
     {
         CircuitElements::Connection* c = circuit->connections[i].get();
         if( c->sourceGate == nullptr || c->targetGate == nullptr)
         {
-            toBeDeletedIndices.push_back(i);        
-            continue; 
+            circuit->removeConnection(i);
+            continue;
         }
         int outputIndex = c->sourceGate->getOutputByName(c->sourceLogic);
         int inputIndex = c->targetGate->getInputByName(c->targetLogic);
         if( outputIndex == -1 || inputIndex == -1 )
         {
-            toBeDeletedIndices.push_back(i);        
-            continue; 
+            circuit->removeConnection(i);
+            continue;
         }
         Vector2 posStart = c->sourceGate->outputs[outputIndex].pos;
         Vector2 posEnd = c->targetGate->inputs[inputIndex].pos;
         Vector2 pos  = Controls::Generate_straight_lines(posStart , posEnd);
         c->physCon.wires = std::vector<Vector2>{posStart , pos , posEnd};
     }
-    for (int i = toBeDeletedIndices.size()-1; i > 0; i--)
-    {
-        circuit->removeConnection(circuit->connections[toBeDeletedIndices[i]].get());
-    }
-    
+
 }
 void ReducePhysicalWires(Component* gate)
 {
