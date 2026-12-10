@@ -4,6 +4,66 @@ Running log of work sessions. Newest entry on top. Each entry: what was done, wh
 
 ---
 
+## 2026-12-11 02:02 — PR follow-up, full-adder example, output probe, wiring usability, PRs #43–#47
+**Yapılanlar:**
+- Tracked PRs #38–#42 until they were merged, then opened #43 (docs: `CLAUDE.md` "Current status" and
+  "Pitfalls", this file's previous entry) and merged it.
+- Built and ran the app. Made a 1-bit full adder example (`full_adder.dr` in the repo root, git-ignored)
+  with a headless generator linking `libCore.a`. All 8 truth-table rows are checked in memory and
+  after save + reload.
+- #44 `fix/load-missing-wires` (`JsonSerializer.cpp`): a connection whose `"wires"` list is empty is
+  routed with `rerouteConnection` on load. Before, it simulated but was never drawn.
+- #45 `feat/pin-value-colors` (`LogicElementsDraw.cpp`): pins are filled by value (0 black, 1 green,
+  X purple, Z/empty blue). Subcircuit-exported pins get an outline instead of a fill (input orange,
+  output red).
+- #46 `feat/output-probe`:
+  - New `OutputElement` (`ComponentType::OUTPUT`, appended to the enum). It is drawn as a lamp and
+    listed in the Tools panel; the icon is generated with raylib image functions.
+  - Factory `createOutput`.
+  - Files: `OutputElement.h/.cpp`, `Component.h`, `logicElementFactory.*`, `ComponentTextures.cpp`,
+    `LogicElementsDraw.cpp`.
+  - `Circuit::removeConnection` resets the driven input to Z (`LogicElements.cpp`).
+- #47 `feat/wiring-usability`:
+  - Dragging a gate re-routes only its own wires, and only if it moved. A plain click used to
+    re-route every wire.
+  - New `Component::findPinAt`: the nearest pin wins, and the part of a pin outside the body is
+    clickable.
+  - The hovered pin gets a yellow frame, drawn after the wires.
+  - Wires start and end exactly on pins.
+  - Drag-to-connect: press on a pin, release on another. `SelectionTool` no longer cancels an active
+    wire while the button is held.
+  - New `Component::completeActiveWire`, also called on release.
+  - `ActiveWire` finishes on release, and also when the last corner is already on the target pin.
+  - Files: `Component.h/.cpp`, `SelectionHandler.h`, `LogicElements.cpp`, `LogicElementsDraw.cpp`.
+- All four PRs merged into `master` (`21458d3`). CI is green on Ubuntu, Windows and macOS. All local
+  branches except `master` were deleted.
+
+**Alınan kararlar:**
+- Probe values are shown by drawing, not by a texture: there is no artwork, and the lamp has to show
+  0/1/X/?.
+- `OUTPUT` is appended at the end of `ComponentType`, because `.dr` files store the type as its index.
+- Removing a wire resets the target input to Z, so a probe never shows a stale value. Undo restores it
+  through `evaluate()`.
+- One branch and PR per change, all targeting `master` so CI runs. #47 is based on #45 (same drawing
+  code) and was merged after it. Each branch was built on its own, and merging all four gave exactly
+  the tested code.
+- Wiring was tested headlessly by pushing realistic event sequences through `InputResolver`: a quick
+  click sends no `Down`; `Down` comes only after an 80 ms hold.
+
+**Açık kalanlar / sonraki adımlar:**
+- The new wiring behaviour has not been tried with a real mouse yet.
+- Dragging a gate still turns its wires into simple L shapes (`rerouteConnection`), losing hand-made
+  corners.
+- While drawing a wire, right-clicking on a gate body cancels the wire and also opens that gate's
+  context menu (pre-existing).
+- The "0" glyph in the lamp (raylib default font) looks like a box.
+- The properties panel shows only name and position for `OutputElement`.
+- `full_adder.dr` is not in the repo (`*.dr` is ignored). An `examples/` folder would need a `!`
+  exception in `.gitignore`.
+- Remote branches of the merged PRs still exist on GitHub.
+- Tests are still not in the repo (`TODO.md`). The headless generator, interaction test and
+  screenshot programs used this session lived in the session scratchpad only.
+
 ## 2026-12-11 00:42 — Core review, bug fixes, Ctrl undo, asset path, PRs #38–#42
 **Yapılanlar:**
 - Reviewed all of `modules/Core`. Wrote `CLAUDE.md`, `HISTORY.md` and `TODO.md`.
