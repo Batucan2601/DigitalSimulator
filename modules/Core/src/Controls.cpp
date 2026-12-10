@@ -49,6 +49,21 @@ namespace Controls
     static SP_Circuit selected_circuit;
     static Vector2 mouse_pos;
 
+    // Every queued event carries the modifier state of the frame it was created in.
+    static InputEvent MakeEvent(InputType type)
+    {
+        InputEvent event;
+        event.type = type;
+        event.shift = IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT);
+        event.ctrl = IsKeyDown(KEY_LEFT_CONTROL) || IsKeyDown(KEY_RIGHT_CONTROL);
+#ifdef __APPLE__
+        // Cmd acts as Ctrl on macOS (Cmd+Z / Cmd+Y).
+        event.ctrl = event.ctrl || IsKeyDown(KEY_LEFT_SUPER) || IsKeyDown(KEY_RIGHT_SUPER);
+#endif
+        event.alt = IsKeyDown(KEY_LEFT_ALT) || IsKeyDown(KEY_RIGHT_ALT);
+        return event;
+    }
+
     void Controls_set_camera(unsigned int screen_width, unsigned int screen_height)
     {
         camera.target = {0.0f, 0.0f};  // Camera looks at the origin initially
@@ -121,8 +136,7 @@ namespace Controls
         {
             return; 
         }
-        InputEvent event;
-        event.type = InputType::Keyboard;
+        InputEvent event = MakeEvent(InputType::Keyboard);
         event.keyState = KeyboardEvent::KeyPress;
         event.keyCode = key;
         InputResolver::PushEvent(event);
@@ -132,8 +146,7 @@ namespace Controls
     void HandleMouseLeftClick(SP_Circuit circuit, const Vector2& mousePosition)
     {
         (void)circuit;
-        InputEvent event;
-        event.type = InputType::Mouse;
+        InputEvent event = MakeEvent(InputType::Mouse);
         event.mouseState = MouseEventState::LeftClick;
         event.pos = {mousePosition.x, mousePosition.y};
         InputResolver::PushEvent(event);
@@ -141,8 +154,7 @@ namespace Controls
     void HandleMouseRightClick(SP_Circuit& circuit, const Vector2& mousePosition)
     {
         (void)circuit; 
-        InputEvent event;
-        event.type = InputType::Mouse;
+        InputEvent event = MakeEvent(InputType::Mouse);
         event.mouseState = MouseEventState::RightClick;
         event.pos = {mousePosition.x, mousePosition.y};
         InputResolver::PushEvent(event);
@@ -150,8 +162,7 @@ namespace Controls
     void HandleMouseDrag(SP_Circuit circuit, const Vector2& mousePosition)
     {
         (void)circuit;
-        InputEvent event;
-        event.type = InputType::Mouse;
+        InputEvent event = MakeEvent(InputType::Mouse);
         event.mouseState = MouseEventState::Down;
         event.pos = {mousePosition.x, mousePosition.y};
         InputResolver::PushEvent(event);
@@ -161,8 +172,7 @@ namespace Controls
     {
         (void)circuit;
 
-        InputEvent event;
-        event.type = InputType::Mouse;
+        InputEvent event = MakeEvent(InputType::Mouse);
         event.mouseState = MouseEventState::Release;
         event.pos = {mouse_pos.x, mouse_pos.y};
         InputResolver::PushEvent(event);
@@ -173,8 +183,7 @@ namespace Controls
     void Controls_Mouse_click()
     {
         // mouse always moves (hover / wire preview rely on one Move event per frame)
-        InputEvent event;
-        event.type = InputType::Mouse;
+        InputEvent event = MakeEvent(InputType::Mouse);
         event.mouseState = MouseEventState::Move;
         event.pos = {mouse_pos.x, mouse_pos.y};
         InputResolver::PushEvent(event);

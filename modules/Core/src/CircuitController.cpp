@@ -97,12 +97,19 @@ void CircuitController::setLoadedCircuit(SP_Circuit loadedCircuit)
 
 void CircuitController::OnKeyPress(const InputEvent& event)
 {
-    if (event.keyCode == KeyboardKey::KEY_Z && event.keyState == KeyboardEvent::KeyPress)
+    if (event.keyState != KeyboardEvent::KeyPress || !event.ctrl)
+    {
+        return;
+    }
+    // Ctrl+Z undo; Ctrl+Y or Ctrl+Shift+Z redo (Cmd instead of Ctrl on macOS).
+    bool redo = event.keyCode == KeyboardKey::KEY_Y ||
+                (event.keyCode == KeyboardKey::KEY_Z && event.shift);
+    if (event.keyCode == KeyboardKey::KEY_Z && !redo)
     {
         undoManager->undo();
         circuit->m_logger.info("Undo last action.");
     }
-    else if (event.keyCode == KeyboardKey::KEY_Y && event.keyState == KeyboardEvent::KeyPress)
+    else if (redo)
     {
         undoManager->redo();
         circuit->m_logger.info("Redo last action.");
