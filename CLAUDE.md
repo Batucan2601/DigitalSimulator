@@ -1,8 +1,7 @@
 # CLAUDE.md
 
 Guidance for Claude Code when working in this repository.
-It describes the code base as of the 2026-12-11 session's PRs (`fix/core-bugs`,
-`feat/ctrl-undo-redo`, `fix/runtime-asset-path`, `chore/untrack-runtime-files`).
+It describes the code base on `master` after PRs #38–#42 were merged (2026-12-11).
 
 ## Project
 
@@ -106,6 +105,20 @@ assets/                         gate textures + fonts
 - `imgui.ini` and `*.dr` are git-ignored (runtime files). Example circuits meant for the repo would
   need an explicit `!` exception in `.gitignore`.
 - Commit messages: short imperative English subject (see `git log`).
+
+## Current status (2026-12-11)
+
+- No open PRs. #38–#42 are merged into `master` (`aa7d881`); CI is green on Ubuntu, Windows and
+  macOS.
+- No tests in the repo yet (`TODO.md`). Verify changes by building with `-Werror`; for logic changes
+  a headless program linking `libCore.a` works (no window needed).
+
+## Pitfalls
+
+- `cpp.yml` runs only on PRs to `master`, so stacked PRs get no CI until they are retargeted.
+- `gh pr edit` fails on this repo (Projects classic deprecation error). Use
+  `gh api -X PATCH repos/Batucan2601/DigitalSimulator/pulls/<n> -F body=@file` instead.
+- Before splitting work into commits, check that each commit builds, e.g. in a `git worktree`.
 
 ## Session workflow
 

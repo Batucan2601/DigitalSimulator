@@ -4,6 +4,42 @@ Running log of work sessions. Newest entry on top. Each entry: what was done, wh
 
 ---
 
+## 2026-12-11 00:42 — Core review, bug fixes, Ctrl undo, asset path, PRs #38–#42
+**Yapılanlar:**
+- Reviewed all of `modules/Core`. Wrote `CLAUDE.md`, `HISTORY.md` and `TODO.md`.
+- Fixed 24 bugs (crashes, out-of-bounds access, simulation, undo/redo, save/load, textures, logger,
+  quit key) and cleaned up dead/duplicated code. 9 commits, each builds on its own.
+  - Branch `fix/core-bugs` → PR #38. Details are in the entry below.
+  - Main files: `LogicElements.*`, `Clock.*`, `Signal.h`, `Commands.h`, `CircuitController.*`,
+    `JsonSerializer.*`, `SubCircuit.*`, `ComponentTextures.*`, `Logger.h`, `LogicGateInfo.cpp`,
+    `LogicElementsDraw.cpp`, `Application.*`, `GUIMenuBar.*`, `InputElement.cpp`, `Controls.*`.
+- Ctrl+Z undo; Ctrl+Y or Ctrl+Shift+Z redo; Cmd on macOS. Modifier flags are now filled in
+  `InputEvent`. Files: `Controls.cpp`, `CircuitController.cpp`. Branch `feat/ctrl-undo-redo` → PR #39.
+- Runtime asset lookup: new `core/Util/Paths.h/.cpp` replaces `PROJECT_ROOT_DIR`. Also install rules,
+  CPack config and asset copy after build. Release workflow now builds Release.
+  - Files: `CMakeLists.txt`, `apps/Digikrom/CMakeLists.txt`, `modules/Core/CMakeLists.txt`,
+    `ComponentTextures.cpp`, `SaveLoad.*`, `package.yml`, `README.md`.
+  - Branch `fix/runtime-asset-path` → PR #40.
+- Untracked `imgui.ini`, `hello.dr` and `subcircuit.dr` and added them to `.gitignore`.
+  Branch `chore/untrack-runtime-files` → PR #41.
+- Docs: `CLAUDE.md`, `HISTORY.md`, `TODO.md`. Branch `docs/session-notes` → PR #42.
+
+**Alınan kararlar:**
+- Undo requires Ctrl, which is the standard shortcut. Plain `Z` was undoing by accident.
+- `SampleCircuit()` stays because it is useful during development.
+- NAND/NOR reuse the AND/OR textures because there is no artwork for them (`xand.png` is an XOR shape).
+- The regression test harness was not added to the repo. It is postponed and recorded in `TODO.md`.
+- #39 and #40 are stacked on `fix/core-bugs` because they touch the same files and would conflict.
+- Packaging includes only the `Digikrom` install component, so raylib headers and libs stay out of the packages.
+
+**Açık kalanlar / sonraki adımlar:**
+- All five PRs are merged. #42 and #41 went in first, then #40 and #39 into `fix/core-bugs`,
+  then #38 into `master` (`aa7d881`). No conflicts.
+- #38's CI build included #39 and #40, and it passed on Ubuntu, Windows and macOS.
+- Not tried by hand in the GUI: dragging, wiring, context menu, save/load dialogs, Ctrl+Z/Y.
+- NSIS and DragNDrop packages are untested; the first `v*` tag will run them.
+- Backlog: `TODO.md`. First item: add the tests to the repo and CI.
+
 ## 2026-12-11 — Initial review + bug-fix pass
 
 **State at start:** `master` @ `19bf1ce` (clean). Builds warning-free on Linux (GCC, Debug).
