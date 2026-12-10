@@ -8,7 +8,7 @@ class Clock :  public Component
         void reset(); // Pure virtual function to reset the clock
         void evaluate() override; // Override the evaluate function to implement clock behavior
         nlohmann::json serialize() const override;
-        void onInputChanged();
+        void onInputChanged() override;
 
     private:
         unsigned int tick_rate; // The rate at which the clock ticks, in Hz
