@@ -287,41 +287,46 @@ namespace LogicElementsDraw
 
         DrawRectangleLines(gate->bd.x, gate->bd.y, gate->bd.width, gate->bd.height, color);
     }
+    // Pin fill shows the pin's value like a wire does (0 black, 1 green, X purple); a pin that
+    // carries no value yet (Z or empty bus) keeps the neutral blue. Pins exported to a
+    // subcircuit get an outline: orange for an exported input, red for an exported output.
+    static void DrawPin(const Signal& pin)
+    {
+        const float w = AppSettings::appSettings.IN_OUT_RECT_WIDTH;
+        const Rectangle rec = {pin.pos.x - w / 2, pin.pos.y - w / 2, w, w};
+
+        Color fill = BLUE;
+        if (!pin.val.empty())
+        {
+            switch (pin.val[0])
+            {
+                case SignalVal::SIGNAL_0: fill = BLACK; break;
+                case SignalVal::SIGNAL_1: fill = GREEN; break;
+                case SignalVal::SIGNAL_X: fill = PURPLE; break;
+                case SignalVal::SIGNAL_Z: fill = BLUE; break;
+            }
+        }
+        DrawRectangleRec(rec, fill);
+
+        if (pin.type == SignalType::INPUT)
+        {
+            DrawRectangleLinesEx(rec, 2.0f, ORANGE);
+        }
+        else if (pin.type == SignalType::OUTPUT)
+        {
+            DrawRectangleLinesEx(rec, 2.0f, RED);
+        }
+    }
+
     void DrawInOut(std::shared_ptr<Component> gate)
     {
-        for (size_t i = 0; i < gate->outputs.size(); i++)
+        for (const auto& pin : gate->outputs)
         {
-            // GRID_POINT_SIZE
-            Vector2 pos = gate->outputs[i].pos;
-            Rectangle rec = {pos.x - AppSettings::appSettings.IN_OUT_RECT_WIDTH / 2,
-                             pos.y - AppSettings::appSettings.IN_OUT_RECT_WIDTH / 2,
-                             AppSettings::appSettings.IN_OUT_RECT_WIDTH, AppSettings::appSettings.IN_OUT_RECT_WIDTH};
-            
-            Color recColor = BLUE;
-            if( gate->outputs[i].type == SignalType::OUTPUT )
-            {
-                recColor = RED; 
-            }
-            DrawRectangle(rec.x, rec.y, rec.width, rec.width, recColor);
+            DrawPin(pin);
         }
-        //if (gate->is_hovered)
+        for (const auto& pin : gate->inputs)
         {
-            for (size_t i = 0; i < gate->inputs.size(); i++)
-            {
-                Vector2 pos = gate->inputs[i].pos;
-                Rectangle rec = {pos.x - AppSettings::appSettings.IN_OUT_RECT_WIDTH / 2,
-                                 pos.y - AppSettings::appSettings.IN_OUT_RECT_WIDTH / 2,
-                                 AppSettings::appSettings.IN_OUT_RECT_WIDTH, AppSettings::appSettings.IN_OUT_RECT_WIDTH};
-               
-                Color recColor = BLUE;
-                if( gate->inputs[i].type == SignalType::INPUT )
-                {
-                    recColor = GREEN; 
-                }
-                DrawRectangle(rec.x, rec.y, rec.width, rec.width, recColor);
-            
-            }
-            
+            DrawPin(pin);
         }
     }
 }  // namespace LogicElementsDraw
