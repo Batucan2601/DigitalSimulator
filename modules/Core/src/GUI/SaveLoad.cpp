@@ -23,6 +23,7 @@ namespace GUI
                 break;
             case State::STATE_LOADSUBCIRCUIT:
                 drawSubcircuitWindow(circuit);
+                break;
             default:
                 break;
         }
@@ -130,8 +131,6 @@ namespace GUI
 
     bool SaveLoad::loadCircuit(std::string fileName)
     {
-        std::cout << "Loading file from: " << fileName << std::endl;
-
         auto loaded_circuit = jsonparser_loadCircuit(fileName);
 
         CircuitController::getInstance()->setLoadedCircuit(loaded_circuit);
@@ -140,11 +139,9 @@ namespace GUI
     }
      bool SaveLoad::loadSubCircuit(std::string fileName)
     {
-        std::cout << "Loading file from: " << fileName << std::endl;
-        
         auto loaded_circuit = jsonparser_loadCircuit(fileName);
-        std::shared_ptr<SubcircuitComponent> ptr = std::make_shared<SubcircuitComponent>(loaded_circuit, "new_circuit");
-        CircuitController::getInstance()->addComponent(ptr);
+        auto ptr = std::make_shared<SubcircuitComponent>(loaded_circuit, "new_circuit");
+        CircuitController::getInstance()->addComponent(ptr);  // also registers it for input
 
         return true;
     }

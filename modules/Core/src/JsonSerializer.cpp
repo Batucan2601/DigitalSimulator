@@ -1,164 +1,210 @@
 #include <core/JsonSerializer.h>
 #include <core/LogicElements/logicElementFactory.h>
 #include <core/CircuitController.h>
+#include <core/LogicElements/ComponentTextures.h>
+#include <core/SubCircuit.h>
+#include <core/LogicElements/Clock.h>
 
+namespace
+{
+    ClassLogger& serializerLogger()
+    {
+        static ClassLogger logger("JsonSerializer");
+        return logger;
+    }
+
+    // Replaces a pin list with the one stored in the file (pins can be renamed, added or
+    // removed in the properties panel). Pin positions are recomputed by setPosition().
+    void loadSignals(const json& array, std::vector<Signal>& pins)
+    {
+        if (!array.is_array() || array.empty())
+        {
+            return;  // keep the factory defaults
+        }
+        pins.clear();
+        for (const auto& signalJson : array)
+        {
+            pins.push_back(signalJson.get<Signal>());
+        }
+    }
+
+    std::shared_ptr<Component> createFromJson(const json& gateJson)
+    {
+        auto type = gateJson.at("type").get<CircuitElements::ComponentType>();
+        std::string name = gateJson.value("name", std::string("gate"));
+        std::shared_ptr<Component> gate;
+        if (type == CircuitElements::ComponentType::CLK && gateJson.contains("tickRate"))
+        {
+            gate = LogicElements::LogicElementFactory::createClock(name, gateJson["tickRate"].get<unsigned int>());
+        }
+        else
+        {
+            gate = LogicElements::LogicElementFactory::createComponent(type, name);
+        }
+        gate->m_name = gateJson.value("name", gate->m_name);
+        if (auto input = std::dynamic_pointer_cast<InputElement>(gate))
+        {
+            // createInput() always starts at 0; restore the saved state (INPUT_0 / INPUT_1).
+            if (type == CircuitElements::ComponentType::INPUT_0 || type == CircuitElements::ComponentType::INPUT_1)
+            {
+                input->m_type = type;
+                input->m_texture = LogicElements::compTexture_getTexture(type);
+            }
+        }
+        if (gateJson.contains("inputs"))
+        {
+            loadSignals(gateJson["inputs"], gate->inputs);
+        }
+        if (gateJson.contains("outputs"))
+        {
+            loadSignals(gateJson["outputs"], gate->outputs);
+        }
+        gate->setPosition(gateJson.at("position").at("x").get<float>(),
+                          gateJson.at("position").at("y").get<float>());
+        return gate;
+    }
+}  // namespace
+
+// Builds a new circuit from a file. Does not touch the CircuitController: the caller decides
+// whether the result becomes the active circuit or e.g. the inside of a subcircuit.
+// Components are registered with the InputResolver by the factory.
 SP_Circuit jsonparser_loadCircuit(const std::string& filePath)
 {
-    std::ifstream file(filePath);
-    std::string logger_name = "LoggerName";
+    std::string logger_name = "LoadedCircuit";
+    auto circuit = std::make_shared<CircuitElements::Circuit>(logger_name);
 
+    std::ifstream file(filePath);
     if (!file.is_open())
     {
-        std::cerr << "Error: Could not open file for loading!" << std::endl;
-        return std::make_shared<CircuitElements::Circuit>(
-            logger_name);  // Return an empty circuit
+        serializerLogger().error("Could not open file for loading: " + filePath);
+        return circuit;  // empty circuit
     }
 
     json j;
-    file >> j;
-    file.close();
-
-    
-    auto circuit = std::make_shared<CircuitElements::Circuit>(logger_name);
+    try
+    {
+        file >> j;
+    }
+    catch (const json::exception& e)
+    {
+        serializerLogger().error("Invalid circuit file " + filePath + ": " + e.what());
+        return circuit;
+    }
 
     circuit->file_path = filePath;
-    // Map for fast lookup of gates by ID
-    std::unordered_map<int, std::shared_ptr<Component>> gateMap;
+    std::unordered_map<int, std::shared_ptr<Component>> gateMap;  // file id -> component
 
-    // Load gates
-    auto controller = CircuitController::getInstance();
-    for (const auto& gateJson : j["gates"])
+    try
     {
-        std::string logger = "LoggerName";
-        auto gate = LogicElements::LogicElementFactory::createGate(gateJson["type"], logger);
-        gate->m_name = gateJson["name"];
-        //gate->inputs.clear();
-        //gate->outputs.clear();
-        int id = gateJson["id"];
-        // Load inputs
-        int i = 0;
-        if (gateJson.contains("inputs") && gateJson["inputs"].is_array()) {
-            for (const auto& inputJson : gateJson["inputs"]) {
-                Signal input = inputJson.get<Signal>();
-                gate->inputs[i++] = (input);
-            }
-        }
-        // Load outputs
-        i = 0;
-       if (gateJson.contains("outputs") && gateJson["outputs"].is_array()) {
-            for (const auto& outputJson : gateJson["outputs"]) {
-                Signal output = outputJson.get<Signal>();
-                //gate->outputs.push_back(output);
-                gate->outputs[i++] = (output);
-            }
-        } 
-        gate->setPosition(gateJson["position"]["x"], gateJson["position"]["y"]);
-        gateMap[id] = gate;  // Store gate in the map
-        circuit.get()->addGate(gate);
-        InputResolver::RegisterHandler(gate);
-    }
-    for (const auto& gateJson : j["inputs"])
-    {
-        std::string logger = "LoggerName";
-        auto gate = std::make_shared<InputElement>(logger);
-        gate->m_name = gateJson["name"];
-        int id = gateJson["id"];
-        // Load outputs
-        if (gateJson.contains("outputs") && gateJson["outputs"].is_array()) {
-            for (const auto& outputJson : gateJson["outputs"]) {
-                Signal output;
-                output.name = outputJson.value("name", "");
-                output.val = outputJson.value("val", std::vector<SignalVal>{SignalVal::SIGNAL_Z});
-                // find a way to convert SignalVal to vector<SignalVal>
-                if (outputJson.contains("position") && outputJson["position"].is_object()) {
-                    output.pos.x = outputJson["position"].value("x", 0.0f);
-                    output.pos.y = outputJson["position"].value("y", 0.0f);
-                }
-
-                gate->outputs.push_back(output);
-            }
-        }
-        gate->setPosition(gateJson["position"]["x"], gateJson["position"]["y"]);
-        gateMap[id] = gate;  // Store gate in the map
-        circuit.get()->addGate(gate);
-        InputResolver::RegisterHandler(gate);
-    }
-    // Load connections
-    for (const auto& connJson : j["connections"])
-    {
-        int sourceID = connJson["sourceGate"];
-        int targetID = connJson["targetGate"];
-
-        if (gateMap.find(sourceID) != gateMap.end() && gateMap.find(targetID) != gateMap.end())
+        for (const char* section : {"gates", "inputs"})
         {
-            circuit.get()->addConnection(gateMap[sourceID], connJson["sourceLogic"],
-                                            gateMap[targetID], connJson["targetLogic"]);
+            if (!j.contains(section))
+            {
+                continue;
+            }
+            for (const auto& gateJson : j[section])
+            {
+                auto gate = createFromJson(gateJson);
+                gateMap[gateJson.at("id").get<int>()] = gate;
+                circuit->addGate(gate);
+            }
         }
-    
-        // Load wire positions
-        CircuitElements::Connection& conn = *circuit.get()->connections.back();
-        conn.physCon.wires = connJson["wires"].get<std::vector<Vector2>>();
-        conn.is_connected = true;
-        InputResolver::RegisterHandler(circuit.get()->connections.back());
 
+        if (j.contains("connections"))
+        {
+            for (const auto& connJson : j["connections"])
+            {
+                auto source = gateMap.find(connJson.at("sourceGate").get<int>());
+                auto target = gateMap.find(connJson.at("targetGate").get<int>());
+                if (source == gateMap.end() || target == gateMap.end())
+                {
+                    serializerLogger().warning("Skipping connection to an unknown component.");
+                    continue;
+                }
+                circuit->addConnection(source->second, connJson.at("sourceLogic").get<std::string>(),
+                                       target->second, connJson.at("targetLogic").get<std::string>());
+                auto& conn = circuit->connections.back();
+                conn->physCon.wires = connJson.value("wires", std::vector<Vector2>{});
+                conn->is_connected = true;
+                InputResolver::RegisterHandler(conn);
+            }
+        }
     }
-    controller->setCircuit(circuit);
+    catch (const json::exception& e)
+    {
+        serializerLogger().error("Malformed circuit file " + filePath + ": " + e.what());
+        // Don't leave half-loaded components reacting to input.
+        for (const auto& gate : circuit->gates)
+        {
+            InputResolver::UnregisterHandler(gate);
+        }
+        for (const auto& con : circuit->connections)
+        {
+            InputResolver::UnregisterHandler(con);
+        }
+        return std::make_shared<CircuitElements::Circuit>(logger_name);
+    }
     return circuit;
 }
-/*void to_json(json& j, const Component& comp)
-{
-    j = json{{"id", comp.getID()},  // Store ID
-                {"type", comp.getType()},
-                {"position", {{"x", comp.getPosition().x}, {"y", comp.getPosition().y}}},
-                {"inputs", comp.getInputs()},
-                {"outputs", comp.getOutputs()}};
-}*/
+
 void jsonparser_saveCircuit( CircuitElements::Circuit& circuit, const std::string& filePath)
 {
     json j;
-    std::cout << circuit.gates.size() << std::endl;
-    // Convert gates to JSON array
     json gatesArray = json::array();
     json inputsArray = json::array();
     for (const auto& gate : circuit.gates)
     {
-        json gateJson;
-        if (auto logicGate = std::dynamic_pointer_cast<LogicElements::LogicGate>(gate))
+        if (auto inputElem = std::dynamic_pointer_cast<InputElement>(gate))
         {
-            to_json(gateJson, *logicGate);
-            gatesArray.push_back(gateJson);
-        }
-        else if (auto inputElem = std::dynamic_pointer_cast<InputElement>(gate))
-        {
+            json gateJson;
             to_json(gateJson, *inputElem);
             inputsArray.push_back(gateJson);
         }
+        else if (std::dynamic_pointer_cast<SubcircuitComponent>(gate))
+        {
+            serializerLogger().warning("Saving subcircuits is not supported yet; '" + gate->m_name +
+                                       "' is not saved.");
+        }
+        else
+        {
+            // Logic gates, clocks, muxes: same layout, recreated through the factory by type.
+            json gateJson{{"id", gate->getID()},
+                          {"type", gate->getType()},
+                          {"name", gate->m_name},
+                          {"position", {{"x", gate->getPosition().x}, {"y", gate->getPosition().y}}},
+                          {"inputs", gate->getInputs()},
+                          {"outputs", gate->getOutputs()}};
+            if (auto clock = std::dynamic_pointer_cast<Clock>(gate))
+            {
+                gateJson["tickRate"] = clock->getTickRate();
+            }
+            gatesArray.push_back(gateJson);
+        }
     }
-    
+
     j["gates"] = gatesArray;
     j["inputs"] = inputsArray;
-    // Convert connections to JSON array
     json connectionsArray = json::array();
     for (const auto& conn : circuit.connections)
     {
+        if (!conn->is_connected || !conn->sourceGate || !conn->targetGate)
+        {
+            continue;  // wire still being drawn
+        }
         json connJson;
-        to_json(connJson, *conn.get());
+        to_json(connJson, *conn);
         connectionsArray.push_back(connJson);
     }
     j["connections"] = connectionsArray;
 
-    // Open file and write JSON
     std::ofstream file(filePath);
-    if (file.is_open())
+    if (!file.is_open())
     {
-        file << j.dump(4);  // Pretty-print JSON with indentation
-        file.close();
+        serializerLogger().error("Could not open file for saving: " + filePath);
+        return;
     }
-    else
-    {
-        std::cerr << "Error: Could not open file for saving!" << std::endl;
-    }
-    circuit.file_path = (std::string)filePath;
+    file << j.dump(4);
+    circuit.file_path = filePath;
 }
 
 void to_json(json& j, const LogicElements::LogicGate& gate)
@@ -207,11 +253,11 @@ void to_json(json& j, const Signal& signal)
                 {"position", {{"x", signal.pos.x}, {"y", signal.pos.y}}}};
 }
 
-inline void from_json(const nlohmann::json& j, Signal& signal)
+void from_json(const json& j, Signal& signal)
 {
     signal.name = j.at("name").get<std::string>();
-    signal.val = j.at("val").get<std::vector<SignalVal>>();
-    signal.type = j.at("type").get<SignalType>();
-    signal.pos.x = j.at("position").at("x").get<float>();
-    signal.pos.y = j.at("position").at("y").get<float>();
+    signal.val = j.value("val", std::vector<SignalVal>{SignalVal::SIGNAL_Z});
+    signal.type = j.value("type", SignalType::INTERNAL);
+    // "position" is not read back: pin positions are derived from the owning gate's position
+    // (and older files may contain null there).
 }

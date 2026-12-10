@@ -1,3 +1,4 @@
+#pragma once
 #include <core/Component.h>
 #include <core/LogicElements/LogicElements.h>
 class SubcircuitComponent : public Component {

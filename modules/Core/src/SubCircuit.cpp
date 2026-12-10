@@ -8,7 +8,6 @@ SubcircuitComponent::SubcircuitComponent(const SP_Circuit& circuitRef, const std
     for (size_t i = 0; i < this->internalCircuit->connections.size(); i++)
     {
         std::shared_ptr<CircuitElements::Connection> con = this->internalCircuit->connections[i];
-        std::vector<std::weak_ptr<CircuitElements::Connection>> vec = {this->internalCircuit->connections[i]};
         InputResolver::UnregisterHandler(con);  // Unregister connections from the circuit
         this->internalCircuit->connections[i].get()->physCon.wires.clear();  // Clear the wires in the connection        
     }
@@ -43,7 +42,8 @@ SubcircuitComponent::SubcircuitComponent(const SP_Circuit& circuitRef, const std
         }
     }
     this->m_texture = LogicElements::compTexture_getTexture(CircuitElements::ComponentType::INPUT_0);
-    InputResolver::RegisterHandler(shared_from_this());
+    // Not registered with the InputResolver here: shared_from_this() is not usable inside a
+    // constructor. CircuitController::addComponent() registers it.
     this->setInOutPositions();
 }
 void SubcircuitComponent::setInOutPositions()
@@ -97,56 +97,6 @@ void SubcircuitComponent::onInputChanged()
 {
     this->evaluate();  // Automatically reevaluate when input changes
 }
-//void SubcircuitComponent::OnInputEvent(const InputEvent& event)
-//{
-//    if (event.type == InputType::Mouse)
-//    {
-//        if (event.mouseState == MouseEventState::LeftClick)
-//        {
-//            OnLeftClick(event);
-//        }
-//        if (event.mouseState == MouseEventState::Release)
-//        {
-//            OnRelease(event);
-//        }
-//        if (event.mouseState == MouseEventState::RightClick)
-//        {
-//            OnRightClick(event);
-//        }
-//        if (event.mouseState == MouseEventState::Down)
-//        {
-//            OnDown(event);
-//        }
-//        if (event.mouseState == MouseEventState::Move)
-//        {
-//            OnMove(event);
-//        }
-//        if (event.mouseState == MouseEventState::Enter)
-//        {
-//            OnEnter(event);
-//        }
-//        if (event.mouseState == MouseEventState::Leave)
-//        {
-//            OnExit(event);
-//        }
-//    }
-//
-//    if (event.type == InputType::Keyboard)
-//    {
-//        if (event.keyState == KeyboardEvent::KeyPress)
-//        {
-//            OnKeyPress(event);
-//        }
-//        if (event.keyState == KeyboardEvent::KeyRelease)
-//        {
-//            // OnKeyRelease(event);
-//        }
-//        if (event.keyState == KeyboardEvent::KeyRepeat)
-//        {
-//            // OnKeyRepeat(event);
-//        }
-//    }
-//}
 
 nlohmann::json SubcircuitComponent::serialize() const {
     nlohmann::json j;
