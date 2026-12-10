@@ -24,6 +24,8 @@ class Application
     static void Run();
 
     static void Close();
+    // Ask the main loop to exit at the end of the current frame (e.g. File/Exit).
+    static void RequestClose() { s_closeRequested = true; }
 
     static GUI::BaseWindow* getGUIWindow(const std::string& title)
     {
@@ -40,6 +42,7 @@ class Application
   private:
     static std::shared_ptr<GUIManager> imguiManager;  // Manages ImGui logic
     static std::shared_ptr<CircuitController> circuitController;
+    static inline bool s_closeRequested = false;
     static void SampleCircuit();
 };
 

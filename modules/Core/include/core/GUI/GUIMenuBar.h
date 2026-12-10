@@ -18,7 +18,7 @@ namespace GUI
         virtual ~GUIBaseMenu() = default;
         virtual void display() = 0;
         std::vector<std::pair<std::string, std::unique_ptr<GUIBaseMenu>>> items;
-        bool is_menu;
+        bool is_menu = false;
         std::string title;
     };
     class GUIBarItem : public GUIBaseMenu
@@ -31,11 +31,11 @@ namespace GUI
     class GUIMenu : public GUIBaseMenu
     {
       public:
-        GUIMenu(const std::string& title = "") : title(title)
+        GUIMenu(const std::string& menuTitle = "")
         {
+            title = menuTitle;
             is_menu = true;  // this is a menu
         }
-        std::string title;
         void display() override;
     };
     class GUIMenuBar : public BaseWindow
