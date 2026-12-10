@@ -149,6 +149,7 @@ namespace CircuitElements
         CLK,
         MUX,
         DECODER,
+        OUTPUT,  // saved as its index: append new types after this, never in between
     };
 
     struct ComponentInfo

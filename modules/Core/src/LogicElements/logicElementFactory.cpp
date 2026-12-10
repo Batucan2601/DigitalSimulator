@@ -1,5 +1,6 @@
 #include <core/LogicElements/logicElementFactory.h>
 #include <core/LogicElements/InputElement.h>
+#include <core/LogicElements/OutputElement.h>
 #include <core/Component.h>
 #include <core/LogicElements/Clock.h>
 #include <core/LogicElements/Combinational.h>
@@ -19,6 +20,10 @@ namespace LogicElements
         if( type == CircuitElements::ComponentType::CLK )
         {
             return createClock(logger_name, 1000); // Default tick rate of 1000 
+        }
+        if (type == CircuitElements::ComponentType::OUTPUT)
+        {
+            return createOutput(logger_name);
         }
         if( type == CircuitElements::ComponentType::MUX)
         {   
@@ -57,6 +62,12 @@ namespace LogicElements
         });
         InputResolver::RegisterHandler(gate);
         return gate;
+    }
+    std::shared_ptr<Component> LogicElementFactory::createOutput(std::string logger_name)
+    {
+        std::shared_ptr<Component> output = std::make_shared<OutputElement>(logger_name);
+        InputResolver::RegisterHandler(output);
+        return output;
     }
     std::shared_ptr<Component> LogicElementFactory::createClock(std::string logger_name , unsigned int tickrate )
     {
