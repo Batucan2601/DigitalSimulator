@@ -125,6 +125,12 @@ SP_Circuit jsonparser_loadCircuit(const std::string& filePath)
                                        target->second, connJson.at("targetLogic").get<std::string>());
                 auto& conn = circuit->connections.back();
                 conn->physCon.wires = connJson.value("wires", std::vector<Vector2>{});
+                if (conn->physCon.wires.size() < 2)
+                {
+                    // No drawable path in the file (hand-written or older file): route it
+                    // between the pins, as dragging a gate does.
+                    CircuitElements::rerouteConnection(*conn);
+                }
                 conn->is_connected = true;
                 InputResolver::RegisterHandler(conn);
             }
