@@ -15,9 +15,32 @@ std::shared_ptr<SelectionTool> CircuitController::getMultiSelector() const
 {
     return multiSelection;
 }
-void CircuitController::setCircuit(SP_Circuit circuit)
+void CircuitController::setCircuit(SP_Circuit newCircuit)
 {
-    this->circuit = circuit;
+    if (this->circuit && this->circuit != newCircuit)
+    {
+        // The old circuit's gates and wires must stop receiving input events, otherwise they
+        // keep reacting to clicks as invisible "ghost" components.
+        for (const auto& gate : this->circuit->gates)
+        {
+            InputResolver::UnregisterHandler(gate);
+        }
+        for (const auto& con : this->circuit->connections)
+        {
+            InputResolver::UnregisterHandler(con);
+        }
+        auto activeWire = CircuitElements::ActiveWire::getInstance();
+        if (activeWire->is_registered)
+        {
+            activeWire->is_registered = false;
+            InputResolver::UnregisterHandler(activeWire);
+        }
+        InputResolver::setSelectedHandler({});
+        // Commands hold pointers into the old circuit; they make no sense for the new one.
+        undoManager->clear();
+    }
+    this->circuit = newCircuit;
+    multiSelection->setCircuit(newCircuit);
     this->circuit->m_logger.info("Circuit set in CircuitController.");
 }
 
@@ -41,16 +64,17 @@ void CircuitController::removeComponent(std::shared_ptr<Component> component)
 {
     if (component && component->m_mark_for_deletion)
     {
-        // Create a command to remove the component
-        auto removeCommand = std::make_unique<Command::RemoveComponentCommand>(circuit, component);
-        //removeCommand->undo();  // Remove the component from the circuit
-        undoManager->execute(std::move(removeCommand));
+        undoManager->execute(std::make_unique<Command::RemoveComponentCommand>(circuit, component));
         component->m_mark_for_deletion = false;
     }
 }
 
 void CircuitController::removeConnection( std::shared_ptr<CircuitElements::Connection> connection)
 {
+    if (!connection)
+    {
+        return;
+    }
     auto removeCommand = std::make_unique<Command::RemoveConnectionCommand>(circuit, connection);
     undoManager->execute(std::move(removeCommand));
 }
@@ -61,9 +85,8 @@ void CircuitController::moveComponent(std::shared_ptr<Component> component, Vect
     if (component)
     {
         // Create a command to move the component
-        auto moveCommand = std::make_unique<Command::MoveComponentCommand>(circuit, component, oldPosition, newPosition);
-        moveCommand->redo();  // Move the component to the new position
-        undoManager->execute(std::move(moveCommand));
+        undoManager->execute(
+            std::make_unique<Command::MoveComponentCommand>(circuit, component, oldPosition, newPosition));
     }
 }
 
@@ -84,8 +107,6 @@ void CircuitController::OnKeyPress(const InputEvent& event)
         undoManager->redo();
         circuit->m_logger.info("Redo last action.");
     }
-    std::cout << "Pressed key code: " << event.keyCode << std::endl;
-
 }
 
 

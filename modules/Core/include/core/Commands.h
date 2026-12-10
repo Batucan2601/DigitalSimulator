@@ -1,4 +1,5 @@
 #pragma once
+#include <algorithm>
 #include <stack>
 #include <memory>
 #include <core/Component.h>
@@ -11,7 +12,7 @@ namespace Command
     struct ICommand {
         virtual void undo() = 0;
         virtual void redo() = 0;
-        virtual ~ICommand() {}
+        virtual ~ICommand() = default;
         std::vector<std::shared_ptr<CircuitElements::Connection>> connection;
     };
 
@@ -57,33 +58,32 @@ namespace Command
     class RemoveConnectionCommand : public ICommand
     {
         public:
-        RemoveConnectionCommand(SP_Circuit c,
-        std::weak_ptr<CircuitElements::Connection> con )
+        RemoveConnectionCommand(SP_Circuit c, std::shared_ptr<CircuitElements::Connection> con)
+            : conPtr(std::move(con)), c(std::move(c))
         {
-            this->con = *con.lock().get();
-            this->conPtr = con.lock();
-            this->c = c;
         }
-         void redo() override 
+        void redo() override
         {
-            InputResolver::UnregisterHandler(this->conPtr);
-            c->removeConnection(this->conPtr.get());
+            if (!conPtr)
+            {
+                return;
+            }
+            c->removeConnection(conPtr.get());  // also unregisters the handler
         }
 
-        void undo() override 
+        void undo() override
         {
-            
-            c->addConnection(con.sourceGate,con.sourceLogic ,
-            con.targetGate , con.targetLogic);
-            
-            InputResolver::RegisterHandler(c->connections[c->connections.size()-1]);
-            c->connections[c->connections.size()-1].get()->physCon = con.physCon;
-            c->connections[c->connections.size()-1].get()->is_connected = true; 
+            if (!conPtr)
+            {
+                return;
+            }
+            // Re-insert the very same connection so other commands that refer to it stay valid.
+            c->connections.push_back(conPtr);
+            InputResolver::RegisterHandler(conPtr);
         }
-        private: 
-        CircuitElements::Connection con;
+        private:
         std::shared_ptr<CircuitElements::Connection> conPtr;
-        SP_Circuit c; 
+        SP_Circuit c;
     };
 
 
@@ -93,21 +93,32 @@ namespace Command
         AddConnectionCommand(SP_Circuit c, std::shared_ptr<Component> srcComp,
         std::shared_ptr<Component> targetComp, std::string sourceString , std::string targetString)
             : circuit(c), srcComp(srcComp), targetComp(targetComp), sourceString(sourceString),
-            targetString(targetString) {
-                conIndex = -1;
-            }
+            targetString(targetString) {}
 
-        void undo() override 
+        void undo() override
         {
-            std::shared_ptr<CircuitElements::Connection> con = 
-            circuit->connections[conIndex];
-            InputResolver::UnregisterHandler(con);
-            circuit->connections.erase(circuit->connections.begin() + conIndex);
+            // Look the connection up by identity: indices shift when other connections are removed.
+            if (con)
+            {
+                circuit->removeConnection(con.get());  // also unregisters the handler
+            }
         }
 
         void redo() override {
-            circuit->addConnection(srcComp ,sourceString, targetComp , targetString);
-            conIndex = circuit->connections.size()-1;
+            if (!con)
+            {
+                circuit->addConnection(srcComp, sourceString, targetComp, targetString);
+                con = circuit->connections.back();
+                return;
+            }
+            // Redo restores the connection as it was (it may have been completed after creation).
+            // A wire that was never completed (drawing cancelled) is not brought back.
+            if (!con->is_connected)
+            {
+                return;
+            }
+            circuit->connections.push_back(con);
+            InputResolver::RegisterHandler(con);
         }
 
     private:
@@ -116,7 +127,7 @@ namespace Command
         std::shared_ptr<Component> targetComp;
         std::string sourceString;
         std::string targetString;
-        int conIndex; 
+        std::shared_ptr<CircuitElements::Connection> con;
     };
 
     class AddComponentCommand : public ICommand {
@@ -124,21 +135,21 @@ namespace Command
         AddComponentCommand(SP_Circuit c, std::shared_ptr<Component> g)
             : circuit(c), gate(g) {}
 
-        void undo() override 
+        void undo() override
         {
-            for (size_t i = 0; i <circuit->gates.size(); i++)
+            auto it = std::find(circuit->gates.begin(), circuit->gates.end(), gate);
+            if (it != circuit->gates.end())
             {
-                /* code */
-                if (circuit->gates[i]->getID() == gate->getID())
-                {
-                    InputResolver::UnregisterHandler(circuit->gates[i]);
-                    circuit->gates.erase(circuit->gates.begin() + i);
-                    break;
-                }
+                InputResolver::UnregisterHandler(gate);
+                circuit->gates.erase(it);
             }
         }
         void redo() override {
             circuit->addGate(gate);
+            if (!InputResolver::isStillRegistered(gate))
+            {
+                InputResolver::RegisterHandler(gate);
+            }
         }
 
     private:
@@ -151,67 +162,52 @@ namespace Command
         RemoveComponentCommand(SP_Circuit c, std::shared_ptr<Component> g)
             : circuit(c), gate(g)
         {
-            // get the connections
-            for(size_t i = 0; i < c->connections.size() ; i++ )
+            // remember the connections attached to the gate so undo can restore them
+            for (const auto& con : c->connections)
             {
-                if( c->connections[i].get()->sourceGate == g || c->connections[i].get()->targetGate == g )
+                if (con->sourceGate == g || con->targetGate == g)
                 {
-                    this->connection.push_back(c->connections[i]);
+                    this->connection.push_back(con);
                 }
             }
         }
 
-        void undo() override 
+        void undo() override
         {
             circuit->addGate(gate);
-            for (size_t i =0; i < this->connection.size(); i++ ) 
-            {
-                this->circuit->connections.push_back(this->connection[i]);
-            }
             InputResolver::RegisterHandler(gate);
-
+            for (const auto& con : this->connection)
+            {
+                this->circuit->connections.push_back(con);
+                if (con->is_connected)
+                {
+                    InputResolver::RegisterHandler(con);
+                }
+            }
         }
 
         void redo() override {
-            for (size_t i = 0; i <circuit->gates.size(); i++)
+            auto it = std::find(circuit->gates.begin(), circuit->gates.end(), gate);
+            if (it != circuit->gates.end())
             {
-                /* code */
-                if (circuit->gates[i]->getID() == gate->getID())
-                {
-                    circuit->gates.erase(circuit->gates.begin() + i);
-                    break;
-                }
+                circuit->gates.erase(it);
             }
-            std::vector<int> indices;
-            for(size_t i = 0; i < circuit->connections.size() ; i++ )
+            for (int i = (int)circuit->connections.size() - 1; i >= 0; i--)
             {
-                if( circuit->connections[i].get()->sourceGate == this->gate || 
-                circuit->connections[i].get()->targetGate == this->gate )
+                const auto& con = circuit->connections[i];
+                if (con->sourceGate == this->gate || con->targetGate == this->gate)
                 {
-                    indices.push_back(i);
-                }
-            }
-            //erase
-            if( indices.size() != 0)
-            {
-                for(int i =indices.size()-1; i >= 0 ; i-- ) 
-                {
-                    circuit->removeConnection(indices[i]);
+                    circuit->removeConnection(i);
                 }
             }
 
             InputResolver::UnregisterHandler(gate);
-            
+
             std::vector<std::weak_ptr<IInputHandler>> selectedHandler = InputResolver::getSelectedHandler();
-            
-            for (size_t i = 0; i < selectedHandler.size(); i++)
-            {
-                if( selectedHandler[i].lock() == gate)
-                {
-                    selectedHandler.erase(selectedHandler.begin() + i );          
-                    break; 
-                }
-            }
+            selectedHandler.erase(std::remove_if(selectedHandler.begin(), selectedHandler.end(),
+                                                 [this](const std::weak_ptr<IInputHandler>& h)
+                                                 { return h.lock() == gate; }),
+                                  selectedHandler.end());
             InputResolver::setSelectedHandler(selectedHandler);
         }
 
@@ -223,40 +219,41 @@ namespace Command
     class MoveComponentCommand : public ICommand {
     public:
         MoveComponentCommand(SP_Circuit circuit ,std::shared_ptr<Component> g, Vector2 oldPos, Vector2 newPos)
-            :circuit(circuit), gate(g), from(oldPos), to(newPos) 
+            :circuit(circuit), gate(g), from(oldPos), to(newPos)
         {
-            for (size_t i = 0; i < this->circuit->connections.size() ; i++) 
+            for (const auto& con : this->circuit->connections)
             {
-                if(this->circuit->connections[i].get()->sourceGate == gate ||
-                   this->circuit->connections[i].get()->targetGate == gate)
+                if (con->sourceGate == gate || con->targetGate == gate)
                 {
-                    this->connectionsPtr.push_back(this->circuit->connections[i]);
+                    this->connectionsPtr.push_back(con);
                 }
             }
         }
 
-        void undo() override 
+        void undo() override
         {
-            gate->setPosition(from.x, from.y);
-            
-            for (int i = 0; i < (int)this->connectionsPtr.size(); i++) 
-            {
-                CircuitElements::Connection* c = this->connectionsPtr[i].lock().get();
-                
-                Vector2 posStart = c->sourceGate->outputs[ c->sourceGate->getOutputByName(c->sourceLogic) ].pos;
-                Vector2 posEnd = c->targetGate->inputs[ c->targetGate->getInputByName(c->targetLogic) ].pos;
-                Vector2 pos  = Controls::Generate_straight_lines(posStart , posEnd);
-                c->physCon.wires = std::vector<Vector2>{posStart , pos , posEnd};
-            }
+            moveTo(from);
         }
 
-        void redo() override 
+        void redo() override
         {
-            gate->setPosition(to.x, to.y);
+            moveTo(to);
         }
 
     private:
-        SP_Circuit circuit; 
+        void moveTo(Vector2 pos)
+        {
+            gate->setPosition(pos.x, pos.y);
+            for (const auto& weak : this->connectionsPtr)
+            {
+                if (auto c = weak.lock())
+                {
+                    CircuitElements::rerouteConnection(*c);
+                }
+            }
+        }
+
+        SP_Circuit circuit;
         std::shared_ptr<Component> gate;
         std::vector<std::weak_ptr<CircuitElements::Connection>> connectionsPtr; // for connections
         Vector2 from;
