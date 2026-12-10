@@ -12,11 +12,8 @@
 #include <core/ClassLogger.h>
 #include <core/LogicElements/GatePosition.h>
 #include <filesystem>
-#include <functional>
 #include <map>
 #include <unordered_map>
-#include <unordered_set>
-#include <core/ClassLogger.h>
 #include <core/Signal.h>
 #include <nlohmann/json.hpp>
 
@@ -207,9 +204,9 @@ class Component : public LogicElements::GateObserver ,  public IInputHandler , p
     ClassLogger m_logger; 
     std::vector<Signal> inputs;
     std::vector<Signal> outputs;
-    int id;
-    CircuitElements::ComponentType m_type;
-    Texture2D m_texture;
+    int id = -1;  // assigned by Circuit::addGate
+    CircuitElements::ComponentType m_type = CircuitElements::ComponentType::NONE;
+    Texture2D m_texture{};
     std::string m_name; // official name of component, e.g. "my Gate"
     bool m_mark_for_deletion = false; // Flag to mark component for deletion
     bool is_hovered = false; 

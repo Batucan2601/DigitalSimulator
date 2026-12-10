@@ -37,7 +37,7 @@ namespace CircuitElements
             false,
             {0.0f, 0.0f}};  // when this variable is uninitialized, it
                             // causes a crash when rendering the is_hovering wires in the circuit
-        Circuit* circuit;   // = nullptr;
+        Circuit* circuit = nullptr;
         bool is_connected = false;
         void OnInputEvent(InputEvent& event) override;
         void OnLeftClick(const InputEvent& event);
@@ -47,9 +47,9 @@ namespace CircuitElements
     class ActiveWire : public IInputHandler, public std::enable_shared_from_this<ActiveWire>
     {
       public:
-          Vector2 start;
-          Vector2 end;
-          bool is_registered;
+          Vector2 start{0.0f, 0.0f};
+          Vector2 end{0.0f, 0.0f};
+          bool is_registered = false;
 
           void OnInputEvent(InputEvent& event) override;
 
@@ -69,6 +69,10 @@ namespace CircuitElements
         std::vector<Vector2> selected_wires;
         Vector2 wire_hovering;
     };
+    // Recomputes the wire path of a connection from its source output to its target input.
+    // Returns false if the connection is broken (missing gate or pin).
+    bool rerouteConnection(Connection& connection);
+
     class Circuit
     {
       public:
@@ -84,7 +88,6 @@ namespace CircuitElements
                            std::shared_ptr<Component> targetGate,
                            const std::string& targetInput);
 
-        std::shared_ptr<Connection> getConnectionPtr(Connection* conn);
         void evaluate();
         int giveNewId();
         bool removeConnection(int index);
@@ -103,9 +106,10 @@ namespace CircuitElements
         bool is_GUIdragdragging = false;
         std::shared_ptr<Component> hoveredGate;
         std::string file_path; 
-        int id;
+        int id = 0;  // next id handed out by giveNewId()
         private:
         void removeComponent();
+        bool m_reportedUnstable = false;
     };
 
 }  // namespace CircuitElements

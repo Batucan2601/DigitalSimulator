@@ -82,10 +82,15 @@ namespace LogicElements
                     [](Component& c)
                     {
                         auto& g = static_cast<Combinational&>(c);
-                        Signal enable  =  g.inputs[g.getInputByName("Enable")];
+                        int enableIndex = g.getInputByName("Enable");
+                        if (enableIndex < 0)
+                        {
+                            return;
+                        }
                         // this is for MSB, dont forget
-                        int dec = Utils::BitsToDecimal(enable.val ,  true );
-                        if(dec != -1 )
+                        int dec = Utils::BitsToDecimal(g.inputs[enableIndex].val, true);
+                        // the select value must address one of the data inputs (Enable is last)
+                        if (dec >= 0 && dec < enableIndex)
                         {
                             g.outputs[0].val = g.inputs[dec].val; // need to consider that aenable shall stay at the end.
                         }
@@ -120,6 +125,8 @@ namespace LogicElements
                     [](Component& c)
                     {
                         auto& g = static_cast<LogicGate&>(c);
+                        if (g.inputs.empty() || g.outputs.empty())
+                            return;  // all pins removed in the properties panel
                         std::vector<SignalVal> result = std::vector<SignalVal>(g.inputs[0].val.size(), SignalVal::SIGNAL_1);
                         for (const auto& val : g.inputs)
                         {
@@ -138,6 +145,8 @@ namespace LogicElements
                     [](Component& c)
                     {
                         auto& g = static_cast<LogicGate&>(c);
+                        if (g.inputs.empty() || g.outputs.empty())
+                            return;  // all pins removed in the properties panel
                         std::vector<SignalVal> result = std::vector<SignalVal>(g.inputs[0].val.size(), SignalVal::SIGNAL_0);
                         for (const auto& val : g.inputs)
                         {
@@ -156,7 +165,7 @@ namespace LogicElements
                     [](Component& c)
                     {
                         auto& g = static_cast<LogicGate&>(c);
-                        if (!g.inputs.empty())
+                        if (!g.inputs.empty() && !g.outputs.empty())
                             g.outputs[0].val = signal_not(g.inputs[0].val);
                     });
                 break;
@@ -169,6 +178,8 @@ namespace LogicElements
                     [](Component& c)
                     {
                         auto& g = static_cast<LogicGate&>(c);
+                        if (g.inputs.empty() || g.outputs.empty())
+                            return;  // all pins removed in the properties panel
                         std::vector<SignalVal> result = std::vector<SignalVal>(g.inputs[0].val.size(), SignalVal::SIGNAL_0);
                         for (const auto& val : g.inputs)
                         {
@@ -185,6 +196,8 @@ namespace LogicElements
                     [](Component& c)
                     {
                         auto& g = static_cast<LogicGate&>(c);
+                        if (g.inputs.empty() || g.outputs.empty())
+                            return;  // all pins removed in the properties panel
                         std::vector<SignalVal> result = std::vector<SignalVal>(g.inputs[0].val.size(), SignalVal::SIGNAL_0);
                         for (const auto& val : g.inputs)
                         {
@@ -201,6 +214,8 @@ namespace LogicElements
                     [](Component& c)
                     {
                         auto& g = static_cast<LogicGate&>(c);
+                        if (g.inputs.empty() || g.outputs.empty())
+                            return;  // all pins removed in the properties panel
                         std::vector<SignalVal> result = std::vector<SignalVal>(g.inputs[0].val.size(), SignalVal::SIGNAL_1);
                         for (const auto& val : g.inputs)
                         {
@@ -218,6 +233,8 @@ namespace LogicElements
                     [](Component& c)
                     {
                         auto& g = static_cast<LogicGate&>(c);
+                        if (g.inputs.empty() || g.outputs.empty())
+                            return;  // all pins removed in the properties panel
                         std::vector<SignalVal> result = std::vector<SignalVal>(g.inputs[0].val.size(), SignalVal::SIGNAL_0);
                         for (const auto& val : g.inputs)
                         {

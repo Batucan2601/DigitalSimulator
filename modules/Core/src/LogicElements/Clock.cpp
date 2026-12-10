@@ -3,10 +3,11 @@
 #include <chrono>
 #include <core/LogicElements/ComponentTextures.h>
 Clock::Clock(const std::string& name, unsigned int tickRate)
-    : Component(name), tick_rate(tickRate)
+    : Component(name), tick_rate(tickRate == 0 ? 1 : tickRate),
+      lastTime(std::chrono::steady_clock::now())
 {
     m_logger.info("Clock created with name: " + name + " and tick rate: " + std::to_string(tickRate));
-    ns = 1e9 / tick_rate;
+    ns = 1000000000u / tick_rate;
     Signal Clk("clk", SignalVal::SIGNAL_0);
     this->bd.width = 70; 
     this->bd.height = 120; 
@@ -22,14 +23,15 @@ void Clock::evaluate()
 {
     using namespace std::chrono;
 
-    static auto lastTime = high_resolution_clock::now();
-
-    auto currentTime = high_resolution_clock::now();
+    auto currentTime = steady_clock::now();
     auto elapsed = duration_cast<nanoseconds>(currentTime - lastTime);
 
-    if (elapsed.count() >= ns)
+    if (elapsed.count() >= static_cast<long long>(ns))
     {
-        this->outputs[0].val = signal_not(this->outputs[0].val); // Toggle signal
+        if (!this->outputs.empty())
+        {
+            this->outputs[0].val = signal_not(this->outputs[0].val); // Toggle signal
+        }
         lastTime = currentTime;
     }
 }
@@ -45,6 +47,10 @@ void Clock::setInOutPositions()
         this->outputs[i].pos = {x, y};
     }
     //reset
+    if (this->inputs.empty())
+    {
+        return;
+    }
     float x = this->bd.x + AppSettings::appSettings.SPACING_SIZE;
     float y = this->bd.y;
     this->inputs[0].pos = {x, y};  // Reset input positions
@@ -52,7 +58,7 @@ void Clock::setInOutPositions()
 }
 void Clock::reset()
 {
-    std::fill(this->outputs[0].val.begin(), this->outputs[0].val.end(),SignalVal::SIGNAL_0);  // Set all elements to 42
+    std::fill(this->outputs[0].val.begin(), this->outputs[0].val.end(),SignalVal::SIGNAL_0);
 }
 
 nlohmann::json Clock::serialize() const {
