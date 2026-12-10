@@ -46,15 +46,8 @@ namespace Controls
 
         mouse_pos = GetScreenToWorld2D(virtualMouse, camera);
     }
-    std::string control_logger_name = "ControlLogger";
-    std::string gui_circuit_logger = "GUICircuitLogger";
-    static ClassLogger control_logger(control_logger_name);
-    static auto selected_circuit = std::make_shared<CircuitElements::Circuit>(gui_circuit_logger);
-    std::vector<std::shared_ptr<Component>> selected_logic_gate(1);
-    static bool is_logic_selected = false;
+    static SP_Circuit selected_circuit;
     static Vector2 mouse_pos;
-    Vector2 offset;
-    static Vector2 gate_initial_position;
 
     void Controls_set_camera(unsigned int screen_width, unsigned int screen_height)
     {
@@ -94,8 +87,7 @@ namespace Controls
         // get data
         selected_circuit = circuitController->getCircuit();
 
-        Controls_Mouse_click();
-        Controls_Mouse_Movements();
+        Controls_Mouse_click();  // also emits the per-frame Move event
         Control_Keyboard_Event();
         Controls_Handle_Continous(selected_circuit);
         InputResolver::resolve();
@@ -137,103 +129,15 @@ namespace Controls
         return; 
     }
 
-    Rectangle CalculateRegion(Rectangle rect, float xStartRatio, float xEndRatio, float yStartRatio,
-                              float yEndRatio)
-    {
-        float xLower = rect.x + rect.width * xStartRatio;
-        float xUpper = rect.x + rect.width * xEndRatio;
-        float yLower = rect.y + rect.height * yStartRatio;
-        float yUpper = rect.y + rect.height * yEndRatio;
-
-        return {xLower, yLower, xUpper - xLower, yUpper - yLower};
-    }
-
-
     void HandleMouseLeftClick(SP_Circuit circuit, const Vector2& mousePosition)
     {
+        (void)circuit;
         InputEvent event;
         event.type = InputType::Mouse;
         event.mouseState = MouseEventState::LeftClick;
         event.pos = {mousePosition.x, mousePosition.y};
         InputResolver::PushEvent(event);
-        return;
-        bool gateSelected = false;
-        if (!is_logic_selected)  // the default system goes when not doing wiring
-        {
-            CircuitElements::Connection connection_start = {};
-            for (const auto& gate : circuit->gates)
-            {
-                if (RaylibExt::CheckCollisionPointRecWithMargin(mousePosition, gate->bd))
-                {
-                    HandleGateSelection(gate, mousePosition);
-                    CheckGatePartClicked(circuit, gate, mousePosition, connection_start);
-                    gateSelected = true;
-                    if (connection_start.sourceLogic != "")  // not intitialized
-                    {
-                        // circuit->connections.push_back(connection_start);
-                    }
-                    if (is_logic_selected)
-                    {
-                        Rectangle pos = {mousePosition.x, mousePosition.y, 0, 0};
-                        circuit->active_wire->getInstance()->start = Utils::SnapToNearestGrid(pos);
-                        circuit->active_wire->getInstance()->is_registered = true;
-                        InputResolver::RegisterHandler(circuit->active_wire->getInstance());
-                    }
-                    break;
-                }
-            }
-            // if still not wiring
-            if (!is_logic_selected)
-            {
-                CircuitElements::Connection con;
-                is_logic_selected = Utils::CheckNearWire(circuit, mousePosition, con);
-                if (is_logic_selected)  // this section checks what happens when you touch a wire
-                {
-                    Rectangle pos = {mousePosition.x, mousePosition.y, 0, 0};
-                    circuit->active_wire->getInstance()->start = Utils::SnapToNearestGrid(pos);
-                    circuit->active_wire->getInstance()->is_registered = true;
-                    InputResolver::RegisterHandler(circuit->active_wire->getInstance());
-                    // get which line it belongs to
-                    CircuitElements::Connection new_connection;
-                    new_connection.sourceGate = con.sourceGate;
-                    new_connection.sourceLogic = con.sourceLogic;
-                    new_connection.physCon.wires.push_back(mousePosition);
-                    // circuit->connectionspush_back(new_connection);
-                }
-            }
-        }
-        else
-        {
-            HandleLogicWiring(circuit, mousePosition);
-        }
-        // TODO: Deselect the gate if no gate was clicked
-        if (!gateSelected)
-        {
-            selected_logic_gate[0] = nullptr;
-        }
     }
-
-    void HandleMouseEnter(SP_Circuit circuit, const Vector2& mousePosition)
-    {
-        (void)circuit;
-        InputEvent event;
-        event.type = InputType::Mouse;
-        event.mouseState = MouseEventState::Enter;
-        event.pos = {mousePosition.x, mousePosition.y};
-        InputResolver::PushEvent(event);
-    }
-
-    void HandleMouseExit(SP_Circuit circuit, const Vector2& mousePosition)
-    {
-        (void)circuit;
-
-        InputEvent event;
-        event.type = InputType::Mouse;
-        event.mouseState = MouseEventState::Leave;
-        event.pos = {mousePosition.x, mousePosition.y};
-        InputResolver::PushEvent(event);
-    }
-
     void HandleMouseRightClick(SP_Circuit& circuit, const Vector2& mousePosition)
     {
         (void)circuit; 
@@ -242,99 +146,7 @@ namespace Controls
         event.mouseState = MouseEventState::RightClick;
         event.pos = {mousePosition.x, mousePosition.y};
         InputResolver::PushEvent(event);
-
-        is_logic_selected = false;  // kills wiring process for sure everytime
     }
-    void HandleLogicWiring(SP_Circuit circuit, const Vector2& mousePosition)
-    {
-        Rectangle mockRec = {mousePosition.x, mousePosition.y, 0, 0};
-        Vector2 nearest_grid_point = Utils::SnapToNearestGrid(mockRec);
-        Vector2 wire_prev =
-            circuit->connections[circuit->connections.size() - 1].get()->physCon.wires
-                [circuit->connections[circuit->connections.size() - 1].get()->physCon.wires.size() - 1];
-        Vector2 straight_line = Generate_straight_lines(wire_prev, nearest_grid_point);
-        circuit->connections[circuit->connections.size() - 1].get()->physCon.wires.push_back(
-            straight_line);
-        circuit->connections[circuit->connections.size() - 1].get()->physCon.wires.push_back(
-            nearest_grid_point);
-
-        // finish if we hit logic gates
-        CircuitElements::Connection connection_end;
-        for (const auto& gate : circuit->gates)
-        {
-            if (RaylibExt::CheckCollisionPointRecWithMargin(mousePosition, gate->bd))
-            {
-                CheckGatePartClicked(circuit, gate, mousePosition, connection_end);
-                if (connection_end.sourceLogic != "")  // not intitialized
-                {
-                    circuit->connections[circuit->connections.size() - 1].get()->targetGate =
-                        connection_end.sourceGate;
-                    circuit->connections[circuit->connections.size() - 1].get()->targetLogic =
-                        connection_end.sourceLogic;
-                    circuit->connections[circuit->connections.size() - 1].get()->is_connected = true;
-                    is_logic_selected = false;
-                    circuit->active_wire->getInstance()->is_registered = false;
-                    InputResolver::UnregisterHandler(circuit->active_wire->getInstance());
-                }
-                break;
-            }
-        }
-        if (is_logic_selected)
-        {
-            Rectangle pos = {mousePosition.x, mousePosition.y, 0, 0};
-            circuit->active_wire->getInstance()->start = Utils::SnapToNearestGrid(pos);
-            circuit->active_wire->getInstance()->is_registered = true;
-            InputResolver::RegisterHandler(circuit->active_wire->getInstance());
-        }
-    }
-    void HandleGateSelection(const std::shared_ptr<Component>& gate,
-                             const Vector2& mousePosition)
-    {
-        selected_logic_gate[0] = gate;
-        gate_initial_position = {gate->bd.x, gate->bd.y};
-        offset.x = mousePosition.x - gate->bd.x;
-        offset.y = mousePosition.y - gate->bd.y;
-    }
-    void CheckGatePartClicked(SP_Circuit circuit,
-                              const std::shared_ptr<Component>& gate,
-                              const Vector2& mousePosition, CircuitElements::Connection& connection)
-    {
-        (void)circuit;
-
-        auto inputTopRegion = CalculateRegion(gate->bd, 0.05, 0.15, 0.2, 0.3);
-        auto inputBottomRegion = CalculateRegion(gate->bd, 0.05, 0.15, 0.7, 0.8);
-        auto outputRegion = CalculateRegion(gate->bd, 0.85, 0.95, 0.45, 0.55);
-
-        // TODO after dynamic input this should change
-        if (RaylibExt::CheckCollisionPointRecWithMargin(mousePosition, inputTopRegion))
-        {
-            control_logger.info("Input Top Clicked");
-            is_logic_selected = true;
-            connection.sourceGate = gate;
-            connection.sourceLogic = "A";
-            Vector2 pos = {inputTopRegion.x, inputTopRegion.y};
-            connection.physCon.wires.push_back(pos);
-        }
-        else if (RaylibExt::CheckCollisionPointRecWithMargin(mousePosition, inputBottomRegion))
-        {
-            control_logger.info("Input Bottom Clicked");
-            is_logic_selected = true;
-            connection.sourceGate = gate;
-            connection.sourceLogic = "B";
-            Vector2 pos = {inputBottomRegion.x, inputBottomRegion.y};
-            connection.physCon.wires.push_back(pos);
-        }
-        else if (RaylibExt::CheckCollisionPointRecWithMargin(mousePosition, outputRegion))
-        {
-            control_logger.info("Output clicked");
-            is_logic_selected = true;
-            connection.sourceGate = gate;
-            connection.sourceLogic = "Out";
-            Vector2 pos = {outputRegion.x, outputRegion.y};
-            connection.physCon.wires.push_back(pos);
-        }
-    }
-    
     void HandleMouseDrag(SP_Circuit circuit, const Vector2& mousePosition)
     {
         (void)circuit;
@@ -356,20 +168,11 @@ namespace Controls
         InputResolver::PushEvent(event);
     }
 
-    void Controls_Mouse_Movements()
-    {
-        InputEvent event;
-        event.type = InputType::Mouse;
-        event.mouseState = MouseEventState::Move;
-        event.pos = {mouse_pos.x, mouse_pos.y};
-        InputResolver::PushEvent(event);
-    }
-
     static float holdTime = 0.0f;
     const float delayThreshold = 0.08f;  // Delay in seconds (e.g., 0.5 seconds)
     void Controls_Mouse_click()
     {
-        // mouse always moves
+        // mouse always moves (hover / wire preview rely on one Move event per frame)
         InputEvent event;
         event.type = InputType::Mouse;
         event.mouseState = MouseEventState::Move;
@@ -406,48 +209,6 @@ namespace Controls
         }
     }
 
-    bool is_grid_occupied(SP_Circuit circuit, Vector2 nearest_grid_point)
-    {
-        // Check if the nearest grid point is occupied by any gate other than the selected gate.
-        if (selected_logic_gate.empty() || !selected_logic_gate[0])
-        {
-            std::cerr << "Error: selected_logic_gate is empty!" << std::endl;
-            return true;  // Assume grid is occupied if no gate is selected.
-        }
-
-        // Calculate the bounding box of the gate being placed
-        float new_gate_x_start = nearest_grid_point.x;
-        float new_gate_y_start = nearest_grid_point.y;
-        float new_gate_x_end = nearest_grid_point.x + selected_logic_gate[0]->bd.width;
-        float new_gate_y_end = nearest_grid_point.y + selected_logic_gate[0]->bd.height;
-
-        for (auto gate : circuit->gates)
-        {
-            // Skip the currently selected logic gate
-            if (gate == selected_logic_gate[0])
-            {
-                continue;
-            }
-            // Get the bounding box of the existing gate
-            float existing_gate_x_start = gate->bd.x;
-            float existing_gate_y_start = gate->bd.y;
-            float existing_gate_x_end = gate->bd.x + gate->bd.width;
-            float existing_gate_y_end = gate->bd.y + gate->bd.height;
-
-            // Check for overlap between the new gate's bounding box and the existing gate's
-            // bounding box
-            if (!(new_gate_x_end <=
-                      existing_gate_x_start ||  // New gate is to the left of the existing gate
-                  new_gate_x_start >=
-                      existing_gate_x_end ||  // New gate is to the right of the existing gate
-                  new_gate_y_end <= existing_gate_y_start ||  // New gate is above the existing gate
-                  new_gate_y_start >= existing_gate_y_end))   // New gate is below the existing gate
-            {
-                return true;  // Overlap detected, grid is occupied
-            }
-        }
-        return false;  // No overlap detected, grid is not occupied
-    }
     Vector2 Generate_straight_lines(const Vector2& start, const Vector2& end)
     {
         Vector2 vec1 = {start.x, start.y};
