@@ -3,10 +3,12 @@
 #include <core/appSettings.h>
 #include "raylib.h"
 
+#include <algorithm>
 #include <chrono>  // High precision timing
 #include <iostream>
 #include <core/Util/Utils.h>
 #include <core/SubCircuit.h>
+#include <core/LogicElements/OutputElement.h>
 
 
 namespace LogicElementsDraw
@@ -84,6 +86,33 @@ namespace LogicElementsDraw
         DrawTexturePro(gate->m_texture, source, dest, origin, 0.0f, WHITE);
     }
 
+    // Output probe: a lamp that shows the value on its input (1 green, 0 dark, X purple,
+    // ? while nothing drives it).
+    static void DrawOutputElement(const OutputElement& output)
+    {
+        const Rectangle& bd = output.bd;
+        const Vector2 center = {bd.x + bd.width / 2, bd.y + bd.height / 2};
+        const float radius = std::min(bd.width, bd.height) * 0.3f;
+
+        Color fill = LIGHTGRAY;
+        Color textColor = DARKGRAY;
+        const char* text = "?";
+        switch (output.getValue())
+        {
+            case SignalVal::SIGNAL_0: fill = DARKGRAY; textColor = WHITE; text = "0"; break;
+            case SignalVal::SIGNAL_1: fill = GREEN; textColor = BLACK; text = "1"; break;
+            case SignalVal::SIGNAL_X: fill = PURPLE; textColor = WHITE; text = "X"; break;
+            case SignalVal::SIGNAL_Z: break;
+        }
+        // Lead from the input pin to the lamp.
+        DrawLineEx({bd.x, center.y}, {center.x - radius, center.y}, 3.0f, BLACK);
+        DrawCircleV(center, radius, fill);
+        DrawRing(center, radius - 2.0f, radius, 0.0f, 360.0f, 36, BLACK);
+        const int fontSize = static_cast<int>(radius);
+        DrawText(text, static_cast<int>(center.x) - MeasureText(text, fontSize) / 2,
+                 static_cast<int>(center.y) - fontSize / 2, fontSize, textColor);
+    }
+
     void DrawSubCircuit(const std::shared_ptr<SubcircuitComponent> subcircuit)
     {
          const Rectangle& bd = subcircuit->bd;  // Bounding box of the gate
@@ -128,7 +157,14 @@ namespace LogicElementsDraw
             {
                 DrawComponentName(gate);
             }
-            DrawGateElement(gate);
+            if (auto output = std::dynamic_pointer_cast<OutputElement>(gate))
+            {
+                DrawOutputElement(*output);
+            }
+            else
+            {
+                DrawGateElement(gate);
+            }
             DrawInOut(gate);
         }
 

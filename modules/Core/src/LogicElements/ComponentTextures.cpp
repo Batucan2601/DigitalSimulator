@@ -50,6 +50,24 @@ namespace LogicElements
         componentInfoList->push_back(CircuitElements::ComponentInfo("Mux", CircuitElements::ComponentType::MUX,
                                          &logicElementTextures[CircuitElements::ComponentType::MUX],
                                          &logicElementTextures[CircuitElements::ComponentType::MUX]));
+        componentInfoList->push_back(CircuitElements::ComponentInfo("OUTPUT", CircuitElements::ComponentType::OUTPUT,
+                                         &logicElementTextures[CircuitElements::ComponentType::OUTPUT],
+                                         &logicElementTextures[CircuitElements::ComponentType::OUTPUT]));
+    }
+
+    // Tools-panel icon for the output probe. There is no artwork for it, so it is drawn here
+    // (the canvas draws the probe itself, with its current value: see LogicElementsDraw).
+    static Texture2D makeOutputIcon()
+    {
+        const int size = 256;
+        Image img = GenImageColor(size, size, BLANK);
+        ImageDrawCircle(&img, size / 2, size / 2, 90, GREEN);
+        ImageDrawCircleLines(&img, size / 2, size / 2, 90, BLACK);
+        ImageDrawCircleLines(&img, size / 2, size / 2, 89, BLACK);
+        ImageDrawText(&img, "OUT", size / 2 - 50, size / 2 - 20, 40, BLACK);
+        Texture2D tex = LoadTextureFromImage(img);
+        UnloadImage(img);
+        return tex;
     }
     Texture2D compTexture_getTexture(CircuitElements::ComponentType type )
     {
@@ -77,6 +95,7 @@ namespace LogicElements
         logicElementTextures[CT::INPUT_0] = loadAsset(folder + "0.png");
         logicElementTextures[CT::INPUT_1] = loadAsset(folder + "1.png");
         logicElementTextures[CT::CLK] = loadAsset(folder + "clk.png");
+        logicElementTextures[CT::OUTPUT] = makeOutputIcon();
         // MUX has a single texture (the filled one, loaded below) for both canvas and Tools panel.
     }
 

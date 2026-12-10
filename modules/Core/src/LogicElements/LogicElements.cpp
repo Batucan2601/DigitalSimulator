@@ -1,4 +1,5 @@
 #include <core/LogicElements/LogicElements.h>
+#include <algorithm>
 #include <core/Util/RaylibExtensions.h>
 
 #include <core/Controls.h>
@@ -81,6 +82,17 @@ namespace CircuitElements
             return false; 
         }
         std::shared_ptr<Connection> con =   this->connections[index];
+        // The input is no longer driven: don't let it (and e.g. an output probe) keep
+        // showing the last value it received over this wire.
+        if (con->is_connected && con->targetGate)
+        {
+            int inputIndex = con->targetGate->getInputByName(con->targetLogic);
+            if (inputIndex >= 0)
+            {
+                auto& val = con->targetGate->inputs[inputIndex].val;
+                val.assign(std::max<size_t>(val.size(), 1), SignalVal::SIGNAL_Z);
+            }
+        }
         InputResolver::UnregisterHandler(con);
         this->connections.erase(this->connections.begin() + index );
         return true; 
